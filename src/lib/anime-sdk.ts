@@ -278,7 +278,7 @@ export async function resolveAnimeSdkStream(
         language,
       );
 
-      if (stream.streams?.length) {
+      if (stream.type === "video" && stream.streams.length > 0) {
         return {
           providerId: provider.id,
           stream,
