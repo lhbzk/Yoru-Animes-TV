@@ -30,5 +30,3 @@ jobs:
           git add package-lock.json
           git diff --cached --quiet || git commit -m "chore: atualizar package-lock"
           git push
-env:
-  
