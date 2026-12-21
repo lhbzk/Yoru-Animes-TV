@@ -15,35 +15,47 @@ import { Route as ExplorarRouteImport } from './routes/explorar'
 import { Route as ListaRouteImport } from './routes/lista'
 import { Route as TemporadaRouteImport } from './routes/temporada'
 import { Route as AnimeIdRouteImport } from './routes/anime/$id'
+import { Route as AssistirIdRouteImport } from './routes/assistir/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+
 const AgendaRoute = AgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
   getParentRoute: () => rootRouteImport,
 } as any)
+
 const ExplorarRoute = ExplorarRouteImport.update({
   id: '/explorar',
   path: '/explorar',
   getParentRoute: () => rootRouteImport,
 } as any)
+
 const ListaRoute = ListaRouteImport.update({
   id: '/lista',
   path: '/lista',
   getParentRoute: () => rootRouteImport,
 } as any)
+
 const TemporadaRoute = TemporadaRouteImport.update({
   id: '/temporada',
   path: '/temporada',
   getParentRoute: () => rootRouteImport,
 } as any)
+
 const AnimeIdRoute = AnimeIdRouteImport.update({
   id: '/anime/$id',
   path: '/anime/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+
+const AssistirIdRoute = AssistirIdRouteImport.update({
+  id: '/assistir/$id',
+  path: '/assistir/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -54,7 +66,9 @@ export interface FileRoutesByFullPath {
   '/lista': typeof ListaRoute
   '/temporada': typeof TemporadaRoute
   '/anime/$id': typeof AnimeIdRoute
+  '/assistir/$id': typeof AssistirIdRoute
 }
+
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
@@ -62,7 +76,9 @@ export interface FileRoutesByTo {
   '/lista': typeof ListaRoute
   '/temporada': typeof TemporadaRoute
   '/anime/$id': typeof AnimeIdRoute
+  '/assistir/$id': typeof AssistirIdRoute
 }
+
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
@@ -71,13 +87,28 @@ export interface FileRoutesById {
   '/lista': typeof ListaRoute
   '/temporada': typeof TemporadaRoute
   '/anime/$id': typeof AnimeIdRoute
+  '/assistir/$id': typeof AssistirIdRoute
 }
+
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/agenda' | '/explorar' | '/lista' | '/temporada' | '/anime/$id'
+    | '/'
+    | '/agenda'
+    | '/explorar'
+    | '/lista'
+    | '/temporada'
+    | '/anime/$id'
+    | '/assistir/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/agenda' | '/explorar' | '/lista' | '/temporada' | '/anime/$id'
+  to:
+    | '/'
+    | '/agenda'
+    | '/explorar'
+    | '/lista'
+    | '/temporada'
+    | '/anime/$id'
+    | '/assistir/$id'
   id:
     | '__root__'
     | '/'
@@ -86,8 +117,10 @@ export interface FileRouteTypes {
     | '/lista'
     | '/temporada'
     | '/anime/$id'
+    | '/assistir/$id'
   fileRoutesById: FileRoutesById
 }
+
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgendaRoute: typeof AgendaRoute
@@ -95,6 +128,7 @@ export interface RootRouteChildren {
   ListaRoute: typeof ListaRoute
   TemporadaRoute: typeof TemporadaRoute
   AnimeIdRoute: typeof AnimeIdRoute
+  AssistirIdRoute: typeof AssistirIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +175,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnimeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assistir/$id': {
+      id: '/assistir/$id'
+      path: '/assistir/$id'
+      fullPath: '/assistir/$id'
+      preLoaderRoute: typeof AssistirIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,13 +192,16 @@ const rootRouteChildren: RootRouteChildren = {
   ListaRoute: ListaRoute,
   TemporadaRoute: TemporadaRoute,
   AnimeIdRoute: AnimeIdRoute,
+  AssistirIdRoute: AssistirIdRoute,
 }
+
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
 import type { createStart } from '@tanstack/react-start'
+
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
