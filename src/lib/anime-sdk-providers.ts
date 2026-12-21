@@ -1,5 +1,13 @@
-
-import type { BaseProvider } from "anime-sdk";
+import {
+  HttpClient,
+  AllmangaProvider,
+  GogoanimeProvider,
+  GoyabuProvider,
+  AnikotoProvider,
+  MegaPlayProvider,
+  AnimeParadiseProvider,
+  type BaseProvider,
+} from "anime-sdk";
 
 import {
   registerAnimeContentProviders,
@@ -7,21 +15,30 @@ import {
 } from "@/lib/anime-sdk";
 
 /**
- * Configuração central dos provedores do Yoru.
- *
- * Os provedores são recebidos por injeção para permitir
- * diferentes fontes sem acoplar o restante do aplicativo.
+ * Configuração central dos provedores de anime do Yoru.
  */
+
+const http = new HttpClient({
+  timeoutMs: 15000,
+});
+
+const defaultProviders: BaseProvider[] = [
+  new AllmangaProvider(http),
+  new GogoanimeProvider(http),
+  new GoyabuProvider(http),
+  new AnikotoProvider(http),
+  new MegaPlayProvider(http),
+  new AnimeParadiseProvider(http),
+];
 
 let initialized = false;
 
+/**
+ * Inicializa os provedores de anime.
+ */
 export function initializeAnimeSdkProviders(
-  providers: BaseProvider[],
+  providers: BaseProvider[] = defaultProviders,
 ): string[] {
-  if (initialized) {
-    return getAnimeContentProviders();
-  }
-
   const validProviders = providers.filter(
     (provider) =>
       provider &&
@@ -36,6 +53,9 @@ export function initializeAnimeSdkProviders(
   return getAnimeContentProviders();
 }
 
+/**
+ * Retorna o estado da integração.
+ */
 export function getAnimeSdkProviderStatus() {
   const registered = getAnimeContentProviders();
 
