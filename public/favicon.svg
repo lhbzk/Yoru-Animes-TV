@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Yoru">
+  <rect width="32" height="32" rx="6" fill="#0c0f12"/>
+  <circle cx="16" cy="16" r="11.5" fill="#e24a32"/>
+  <circle cx="20.4" cy="13.4" r="8.7" fill="#0c0f12"/>
+</svg>

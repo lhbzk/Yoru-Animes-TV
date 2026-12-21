@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Yoru",
+      "hasCanvas": false,
+      "bodyTextLen": 3577,
+      "bodyTextHash": "f962bbb1745f6759d21744540be9e277b71eec1a50f8ece0c73f3d0c6cbd1552",
+      "bodyTextPrefix": "Yoru Explorar Temporada Agenda Lista NO AR · SÉRIE Black Clover ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Yoru",
+      "hasCanvas": false,
+      "bodyTextLen": 3584,
+      "bodyTextHash": "6445e3d9dc4052c345c790dfe35fd1b2770409d623bb548bdd04b32dad0c2227",
+      "bodyTextPrefix": "Yoru NO AR · SÉRIE Black Clover Season 2 ブラッククローバー 第2期 As tyrann",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}

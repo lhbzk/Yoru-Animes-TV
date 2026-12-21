@@ -1,0 +1,1 @@
+import{I as e,c as t}from"./index-M06dDOU9.js";var n=e(),r=({error:e})=>(0,n.jsx)(`div`,{className:`mx-auto max-w-6xl px-4 py-10`,children:(0,n.jsx)(t,{message:e instanceof Error?e.message:`Não deu para carregar a temporada.`})});export{r as errorComponent};
