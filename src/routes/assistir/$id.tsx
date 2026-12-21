@@ -1,11 +1,22 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Clapperboard, Play } from "lucide-react";
 
 import { ErrorState } from "@/components/media";
 import { YoruPlayer } from "@/components/yoru-player";
 import { getAnime } from "@/lib/anilist-api";
-import { getYoruAnimeEpisodes } from "@/lib/anime-sdk-server";
+import {
+  getYoruAnimeEpisodes,
+  getYoruAnimeStream,
+} from "@/lib/anime-sdk-server";
+
+type ResolvedStream = {
+  sourceUrl: string;
+  isHLS: boolean;
+  quality: string;
+  language: string;
+};
 
 export const Route = createFileRoute("/assistir/$id")({
   loader: async ({ params }) => {
@@ -90,9 +101,69 @@ function WatchPage() {
     content.episodes[0]?.number ?? 1,
   );
 
+  const [stream, setStream] = useState<ResolvedStream | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const [streamError, setStreamError] = useState<string | null>(null);
+
   const episode = content.episodes.find(
     (item) => item.number === selectedEpisode,
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function resolveEpisode() {
+      setStream(null);
+      setStreamError(null);
+
+      if (!episode) {
+        setResolving(false);
+        return;
+      }
+
+      setResolving(true);
+
+      try {
+        const result = await getYoruAnimeStream({
+          data: {
+            id: anime.id,
+            episode: selectedEpisode,
+            language: "sub",
+          },
+        });
+
+        if (cancelled) return;
+
+        const selectedStream = result.streams[0];
+
+        if (!selectedStream) {
+          throw new Error("Nenhuma fonte de vídeo foi encontrada.");
+        }
+
+        setStream(selectedStream);
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error("[yoru] Falha ao resolver vídeo:", error);
+
+        setStreamError(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível carregar este episódio.",
+        );
+      } finally {
+        if (!cancelled) {
+          setResolving(false);
+        }
+      }
+    }
+
+    void resolveEpisode();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [anime.id, selectedEpisode, episode]);
 
   const episodeLabel = episode
     ? `Episódio ${episode.number}`
@@ -127,9 +198,13 @@ function WatchPage() {
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0">
           <YoruPlayer
+            key={`${anime.id}-${selectedEpisode}`}
             title={anime.title}
             episodeLabel={episodeLabel}
             poster={anime.cover}
+            src={stream?.sourceUrl ?? null}
+            isHLS={stream?.isHLS ?? false}
+            mimeType="video/mp4"
           />
 
           <div className="mt-4">
@@ -139,15 +214,21 @@ function WatchPage() {
             </p>
 
             <p className="mt-1 text-xs text-muted">
-              {episode
-                ? "Episódio carregado. A resolução da reprodução será conectada na próxima etapa."
-                : "Selecione um episódio disponível na lista."}
+              {resolving
+                ? "Procurando uma fonte de reprodução..."
+                : stream
+                  ? `Fonte carregada · ${stream.quality} · ${stream.language}`
+                  : streamError
+                    ? streamError
+                    : episode
+                      ? "Preparando reprodução..."
+                      : "Selecione um episódio disponível na lista."}
             </p>
           </div>
 
           {content.providerId ? (
             <p className="mt-3 text-xs text-muted">
-              Fonte encontrada: {content.providerId}
+              Provedor de episódios: {content.providerId}
             </p>
           ) : null}
         </section>
