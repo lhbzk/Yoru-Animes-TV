@@ -1,4 +1,6 @@
+
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Play } from "lucide-react";
 import { useState } from "react";
 import { ErrorState } from "@/components/media";
 import { WatchControls } from "@/components/watch-controls";
@@ -96,7 +98,16 @@ function AnimePage() {
                 Próximo episódio {anime.nextEpisode.episode} · {formatAir(anime.nextEpisode.at)}
               </p>
             ) : null}
-            <div className="mt-5">
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Link
+                to="/assistir/$id"
+                params={{ id: String(anime.id) }}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-accent-fg transition hover:opacity-90"
+              >
+                <Play className="size-4" fill="currentColor" />
+                Assistir agora
+              </Link>
               <WatchControls anime={anime} />
             </div>
           </div>
