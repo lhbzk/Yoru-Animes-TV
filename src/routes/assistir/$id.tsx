@@ -5,9 +5,9 @@ import { ArrowLeft, Clapperboard, Play } from "lucide-react";
 
 import { ErrorState } from "@/components/media";
 import { YoruPlayer } from "@/components/yoru-player";
-import { getAnime } from "@/lib/anilist-api";
 import {
   getYoruAnimeEpisodes,
+  getYoruAnimeInfo,
   getYoruAnimeStream,
 } from "@/lib/anime-sdk-server";
 
@@ -26,9 +26,11 @@ export const Route = createFileRoute("/assistir/$id")({
       throw notFound();
     }
 
-    const anime = await getAnime({ data: { id } });
+    let anime;
 
-    if (!anime) {
+    try {
+      anime = await getYoruAnimeInfo({ data: { id } });
+    } catch {
       throw notFound();
     }
 
@@ -39,6 +41,11 @@ export const Route = createFileRoute("/assistir/$id")({
         id: string | number;
         title: string;
         number: number;
+        thumbnailUrl: string | null;
+        description: string | null;
+        airDate: string | null;
+        isFiller: boolean;
+        isRecap: boolean;
         availableLanguages: string[];
       }[],
     };
@@ -51,10 +58,7 @@ export const Route = createFileRoute("/assistir/$id")({
       console.error("[yoru] Falha ao carregar episódios:", error);
     }
 
-    return {
-      anime,
-      content,
-    };
+    return { anime, content };
   },
 
   head: ({ loaderData }) => ({
@@ -81,7 +85,10 @@ export const Route = createFileRoute("/assistir/$id")({
 
   notFoundComponent: () => (
     <div className="mx-auto max-w-lg px-4 py-20 text-center">
-      <h1 className="font-display text-3xl">Anime não encontrado</h1>
+      <h1 className="font-display text-3xl">
+        Anime não encontrado
+      </h1>
+
       <Link
         to="/"
         className="mt-5 inline-flex text-sm text-accent underline"
@@ -189,6 +196,7 @@ function WatchPage() {
           <p className="text-[10px] font-semibold tracking-[0.2em] text-accent uppercase">
             Yoru Player
           </p>
+
           <h1 className="truncate font-display text-2xl sm:text-3xl">
             {anime.title}
           </h1>
@@ -278,6 +286,12 @@ function WatchPage() {
                       {item.title ? (
                         <span className="mt-1 block truncate text-xs text-muted">
                           {item.title}
+                        </span>
+                      ) : null}
+
+                      {item.isFiller || item.isRecap ? (
+                        <span className="mt-1 block text-[10px] text-muted">
+                          {item.isFiller ? "Filler" : "Recap"}
                         </span>
                       ) : null}
                     </span>
