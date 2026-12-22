@@ -220,56 +220,78 @@ function YoruBanner() {
   );
 }
 
+
 function Hero({ anime }: { anime: Anime }) {
   const score = scoreLabel(anime.score);
 
   return (
-    <section className="relative min-h-96 overflow-hidden">
+    <section className="relative isolate min-h-[460px] overflow-hidden bg-bg sm:min-h-[540px]">
       {anime.banner ? (
         <img
           src={anime.banner}
           alt=""
           referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+      ) : anime.cover ? (
+        <img
+          src={anime.cover}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover object-center blur-sm opacity-40"
         />
       ) : null}
 
-      <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/80 to-bg/20" />
-      <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-bg/50" />
+      <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/85 to-bg/20" />
+      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/20 to-bg/40" />
 
-      <div className="relative mx-auto flex min-h-96 max-w-6xl items-end gap-6 px-4 py-10">
+      <div className="relative mx-auto flex min-h-[460px] max-w-6xl items-end gap-7 px-4 py-12 sm:min-h-[540px] sm:items-center sm:py-16">
         {anime.cover ? (
           <img
             src={anime.cover}
-            alt=""
+            alt={`Capa de ${anime.title}`}
             referrerPolicy="no-referrer"
-            className="poster-ratio hidden w-40 shrink-0 rounded-xl object-cover sm:block"
+            className="poster-ratio hidden w-44 shrink-0 rounded-2xl object-cover shadow-2xl sm:block"
           />
         ) : null}
 
-        <div className="max-w-xl">
-          <p className="text-xs font-medium tracking-widest text-accent uppercase">
+        <div className="max-w-2xl">
+          <div className="flex items-center gap-2">
+            <span className="size-2 rounded-full bg-accent" />
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent">
+              Destaque do Yoru
+            </p>
+          </div>
+
+          <p className="mt-4 text-xs font-medium uppercase tracking-widest text-muted">
             {statusLabel(anime.status)} · {formatLabel(anime.format)}
           </p>
 
-          <h1 className="mt-2 font-display text-4xl leading-tight sm:text-6xl">
+          <h2 className="mt-3 font-display text-4xl leading-tight text-fg sm:text-6xl">
             {anime.title}
-          </h1>
+          </h2>
 
           {anime.native ? (
-            <p className="mt-1 text-sm text-muted">{anime.native}</p>
+            <p className="mt-2 text-sm text-muted">{anime.native}</p>
           ) : null}
 
-          <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-fg/90">
-            {anime.synopsis}
-          </p>
+          {anime.synopsis ? (
+            <p className="mt-5 line-clamp-4 max-w-xl text-sm leading-relaxed text-fg/85 sm:text-base">
+              {anime.synopsis}
+            </p>
+          ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
+          <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-muted">
             {score ? (
-              <span className="font-medium text-fg">{score} / 10</span>
+              <span className="font-semibold text-fg">
+                ★ {score} / 10
+              </span>
             ) : null}
-            {anime.episodes ? <span>{anime.episodes} eps</span> : null}
+
+            {anime.episodes ? <span>{anime.episodes} episódios</span> : null}
+
             {anime.studios[0] ? <span>{anime.studios[0]}</span> : null}
+
             {anime.nextEpisode ? (
               <span>
                 Ep. {anime.nextEpisode.episode} ·{" "}
@@ -278,24 +300,24 @@ function Hero({ anime }: { anime: Anime }) {
             ) : null}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {anime.genres.slice(0, 3).map((genre) => (
               <span
                 key={genre}
-                className="rounded-full bg-surface/80 px-3 py-1 text-xs text-fg"
+                className="rounded-full border border-line bg-surface/60 px-3 py-1 text-xs text-fg"
               >
                 {genreLabel(genre)}
               </span>
             ))}
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
               to="/anime/$id"
               params={{ id: String(anime.id) }}
-              className="inline-flex h-11 items-center rounded-full border border-line bg-surface px-5 text-sm font-medium"
+              className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90"
             >
-              Abrir ficha
+              Ver anime
             </Link>
 
             <WatchControls anime={anime} />
