@@ -1,6 +1,13 @@
+
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { CardSkeleton, ErrorState, GenreChips, PageJump, PosterGrid } from "@/components/media";
+import {
+  CardSkeleton,
+  ErrorState,
+  GenreChips,
+  PageJump,
+  PosterGrid,
+} from "@/components/media";
 import {
   FORMATS,
   SORTS,
@@ -12,14 +19,21 @@ import {
   type ExploreSearch,
   type FormatFilter,
 } from "@/lib/anime";
-import { browseAnime } from "@/lib/anilist-api";
+import { browseAnime } from "@/lib/kuhi-api";
 
 export const Route = createFileRoute("/explorar")({
-  validateSearch: (search) => parseExplore(search as Record<string, unknown>),
+  validateSearch: (search) =>
+    parseExplore(search as Record<string, unknown>),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => browseAnime({ data: deps }),
   head: ({ match }) => ({
-    meta: [{ title: match.search.q ? `Busca: ${match.search.q} · Yoru` : "Explorar · Yoru" }],
+    meta: [
+      {
+        title: match.search.q
+          ? `Busca: ${match.search.q} · Yoru`
+          : "Explorar · Yoru",
+      },
+    ],
   }),
   pendingComponent: () => (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -28,7 +42,13 @@ export const Route = createFileRoute("/explorar")({
   ),
   errorComponent: ({ error }) => (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <ErrorState message={error instanceof Error ? error.message : "Não deu para carregar a busca."} />
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : "Não deu para carregar a busca."
+        }
+      />
     </div>
   ),
   component: ExplorePage,
@@ -40,19 +60,33 @@ function ExplorePage() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState(search.q);
   const [syncedQuery, setSyncedQuery] = useState(search.q);
+
   if (search.q !== syncedQuery) {
     setSyncedQuery(search.q);
     setDraft(search.q);
   }
 
   function go(patch: Partial<ExploreSearch>) {
-    void navigate({ to: "/explorar", search: { ...search, ...patch, page: patch.page ?? 1 } });
+    void navigate({
+      to: "/explorar",
+      search: {
+        ...search,
+        ...patch,
+        page: patch.page ?? 1,
+      },
+    });
   }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <p className="text-xs font-medium tracking-widest text-accent uppercase">Catálogo</p>
-      <h1 className="font-display text-4xl leading-tight sm:text-5xl">Explorar</h1>
+      <p className="text-xs font-medium tracking-widest text-accent uppercase">
+        Catálogo
+      </p>
+
+      <h1 className="font-display text-4xl leading-tight sm:text-5xl">
+        Explorar
+      </h1>
+
       <p className="mt-2 max-w-xl text-sm text-muted">
         {info.total.toLocaleString("pt-BR")} títulos
         {search.q ? ` para “${search.q}”` : ""}.
@@ -62,7 +96,14 @@ function ExplorePage() {
         className="mt-6 md:hidden"
         onSubmit={(event) => {
           event.preventDefault();
-          go({ q: draft.trim(), sort: draft.trim() ? "POPULARITY_DESC" : search.sort, page: 1 });
+
+          go({
+            q: draft.trim(),
+            sort: draft.trim()
+              ? "POPULARITY_DESC"
+              : search.sort,
+            page: 1,
+          });
         }}
       >
         <input
@@ -75,39 +116,66 @@ function ExplorePage() {
       </form>
 
       <div className="mt-5">
-        <GenreChips active={search.genre} makeSearch={(genre) => ({ ...search, genre, page: 1 })} />
+        <GenreChips
+          active={search.genre}
+          makeSearch={(genre) => ({
+            ...search,
+            genre,
+            page: 1,
+          })}
+        />
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <FilterField
           label="Formato"
           value={search.format}
-          onChange={(format) => go({ format: format as FormatFilter })}
+          onChange={(format) =>
+            go({ format: format as FormatFilter })
+          }
           options={FORMATS.map((value) => ({
             value,
-            label: value === "ALL" ? "Todos os formatos" : formatLabel(value),
+            label:
+              value === "ALL"
+                ? "Todos os formatos"
+                : formatLabel(value),
           }))}
         />
+
         <FilterField
           label="Estado"
           value={search.status}
-          onChange={(status) => go({ status: status as ExploreSearch["status"] })}
+          onChange={(status) =>
+            go({
+              status: status as ExploreSearch["status"],
+            })
+          }
           options={STATUSES.map((value) => ({
             value,
-            label: value === "ALL" ? "Qualquer estado" : statusLabel(value),
+            label:
+              value === "ALL"
+                ? "Qualquer estado"
+                : statusLabel(value),
           }))}
         />
+
         <FilterField
           label="Ordem"
           value={search.sort}
-          onChange={(sort) => go({ sort: sort as ExploreSearch["sort"] })}
-          options={SORTS.map((value) => ({ value, label: sortLabel(value) }))}
+          onChange={(sort) =>
+            go({ sort: sort as ExploreSearch["sort"] })
+          }
+          options={SORTS.map((value) => ({
+            value,
+            label: sortLabel(value),
+          }))}
         />
       </div>
 
       <div className="mt-8">
         <PosterGrid anime={media} />
       </div>
+
       <PageJump
         page={info.currentPage}
         lastPage={info.lastPage}
@@ -133,6 +201,7 @@ function FilterField({
   return (
     <label className="block text-xs text-muted">
       {label}
+
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
