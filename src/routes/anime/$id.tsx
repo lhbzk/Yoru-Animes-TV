@@ -247,17 +247,8 @@ function AnimePage() {
             ) : null}
 
             <p className="text-xs text-muted">
-              Informações fornecidas pelo anime-sdk.
+              Informações fornecidas pela Kuhi.
             </p>
-
-            <a
-              href={`https://anilist.co/anime/${anime.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex text-sm text-muted underline"
-            >
-              Abrir no AniList
-            </a>
           </aside>
         </div>
       </div>
