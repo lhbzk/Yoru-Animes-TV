@@ -55,7 +55,9 @@ export function YoruPlayer({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !src) return;
+    const sourceUrl = src;
+
+    if (!video || !sourceUrl) return;
 
     let hls: Hls | null = null;
     let cancelled = false;
@@ -75,46 +77,47 @@ export function YoruPlayer({
     video.addEventListener("canplay", handleLoaded);
     video.addEventListener("error", handleError);
 
-    async function loadSource() {
+    function loadSource() {
       if (!isHLS) {
-        video.src = src;
+        video.src = sourceUrl;
         video.load();
         return;
       }
 
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = src;
+        video.src = sourceUrl;
         video.load();
         return;
       }
 
       if (Hls.isSupported()) {
-        hls = new Hls({
+        const instance = new Hls({
           enableWorker: true,
           backBufferLength: 30,
         });
 
-        hls.attachMedia(video);
+        hls = instance;
+        instance.attachMedia(video);
 
-        hls.on(Hls.Events.MEDIA_ATTACHED, () => {
-          if (!cancelled) hls?.loadSource(src);
+        instance.on(Hls.Events.MEDIA_ATTACHED, () => {
+          if (!cancelled) instance.loadSource(sourceUrl);
         });
 
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        instance.on(Hls.Events.MANIFEST_PARSED, () => {
           if (!cancelled) setLoading(false);
         });
 
-        hls.on(Hls.Events.ERROR, (_event, data) => {
+        instance.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal || cancelled) return;
 
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            hls?.startLoad();
+            instance.startLoad();
           } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-            hls?.recoverMediaError();
+            instance.recoverMediaError();
           } else {
             setLoading(false);
             setError(true);
-            hls?.destroy();
+            instance.destroy();
             hls = null;
           }
         });
@@ -126,7 +129,7 @@ export function YoruPlayer({
       setError(true);
     }
 
-    void loadSource();
+    loadSource();
 
     return () => {
       cancelled = true;
