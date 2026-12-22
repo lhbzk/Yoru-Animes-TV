@@ -1,7 +1,8 @@
+
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { CardSkeleton, ErrorState, PageJump, PosterGrid } from "@/components/media";
 import { SEASONS, currentSeason, parseSeason, seasonLabel, seasonSearch, type SeasonName } from "@/lib/anime";
-import { browseSeason } from "@/lib/anilist-api";
+import { browseSeason } from "@/lib/kuhi-api";
 
 export const Route = createFileRoute("/temporada")({
   validateSearch: (search) => parseSeason(search as Record<string, unknown>),
