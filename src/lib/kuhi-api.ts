@@ -4,8 +4,10 @@ import {
   type AnimeCard,
   type ExploreSearch,
   type PageInfo,
+  type SeasonSearch,
   currentSeason,
   parseExplore,
+  parseSeason,
   plainText,
   shiftSeason,
 } from "@/lib/anime";
@@ -329,6 +331,25 @@ export const browseAnime = createServerFn({ method: "GET" })
           status: data.status === "ALL" ? undefined : data.status,
           sort: data.sort,
         });
+
+    return {
+      info: result.info,
+      media: result.media,
+    };
+  });
+
+export const browseSeason = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    parseSeason((input ?? {}) as Record<string, unknown>),
+  )
+  .handler(async ({ data }: { data: SeasonSearch }) => {
+    const result = await kuhiCollection("/anime/filter", {
+      season: data.season,
+      year: data.year,
+      sort: "POPULARITY_DESC",
+      page: data.page,
+      per_page: 24,
+    });
 
     return {
       info: result.info,
