@@ -1,111 +1,17 @@
 
 import { createServerFn } from "@tanstack/react-start";
-import type { ContentLanguage } from "anime-sdk";
 
-import { plainText, type AnimeDetail } from "@/lib/anime";
+import {
+  plainText,
+  type AnimeDetail,
+} from "@/lib/anime";
 
-const SDK_URL = (
-  process.env.ANIME_SDK_URL || "http://127.0.0.1:3001"
-).replace(/\/+$/, "");
-
-const META_PROVIDER = "anilist";
-
-const CONTENT_PROVIDERS = [
-  "allmanga",
-  "gogoanime",
-  "goyabu",
-  "anikoto",
-  "megaplay",
-  "animeparadise",
-] as const;
-
-type SdkEpisode = {
-  id: string;
-  title: string;
-  number: number;
-  thumbnailUrl?: string;
-  description?: string;
-  airDate?: string;
-  isFiller?: boolean;
-  isRecap?: boolean;
-  availableLanguages?: string[];
-};
-
-type SdkVideo = {
-  sourceUrl: string;
-  isHLS: boolean;
-  quality: string;
-  language?: string;
-  subtitles?: {
-    url: string;
-    language: string;
-    label: string;
-    format?: string;
-  }[];
-};
-
-type SdkInfo = {
-  catalogType?: string;
-  isAdult?: boolean;
-  title: {
-    english?: string;
-    romaji?: string;
-    native?: string;
-    userPreferred?: string;
-  };
-  cover?: {
-    large?: string;
-    medium?: string;
-    small?: string;
-  };
-  banner?: string;
-  score?: number;
-  episodeCount?: number;
-  durationMinutes?: number;
-  format?: string;
-  status?: string;
-  season?: string;
-  year?: number;
-  genres?: string[];
-  description?: string;
-  studios?: string[];
-  trailer?: string;
-  tags?: string[];
-};
-
-async function sdkGet<T>(
-  path: string,
-  params: Record<string, string | number>,
-): Promise<T> {
-  const url = new URL(path, `${SDK_URL}/`);
-
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, String(value));
-  }
-
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/json",
-    },
-    signal: AbortSignal.timeout(60000),
-  });
-
-  const result = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const message =
-      result &&
-      typeof result === "object" &&
-      "error" in result &&
-      typeof result.error === "string"
-        ? result.error
-        : `Erro HTTP ${response.status} no Anime SDK.`;
-
-    throw new Error(message);
-  }
-
-  return result as T;
-}
+import {
+  kuhiAnimeEpisodes,
+  kuhiAnimeExtract,
+  kuhiAnimeInfo,
+  type KuhiEpisode,
+} from "@/lib/kuhi-api";
 
 function validateAnimeId(input: unknown) {
   const id = Number(
@@ -123,45 +29,37 @@ function validateAnimeId(input: unknown) {
   return id;
 }
 
-function normalizeTrailer(value: string | null | undefined) {
-  if (!value || typeof value !== "string") return null;
-
-  try {
-    const url = new URL(value);
-    const hostname = url.hostname.toLowerCase();
-
-    let id: string | null = null;
-
-    if (hostname.includes("youtu.be")) {
-      id = url.pathname.split("/").filter(Boolean)[0] ?? null;
-    } else if (
-      hostname.includes("youtube.com") ||
-      hostname.includes("youtube-nocookie.com")
-    ) {
-      id =
-        url.searchParams.get("v") ??
-        url.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/)?.[1] ??
-        null;
-    }
-
-    return id ? { id, site: "youtube" } : null;
-  } catch {
-    return null;
+function normalizeTrailer(
+  trailer?: { id?: string; site?: string } | null,
+) {
+  if (
+    trailer?.id &&
+    trailer.site?.toLowerCase() === "youtube"
+  ) {
+    return {
+      id: trailer.id,
+      site: "youtube",
+    };
   }
+
+  return null;
 }
 
-function isValidEpisode(episode: SdkEpisode) {
+function animeTitle(info: {
+  title?: {
+    english?: string | null;
+    romaji?: string | null;
+    native?: string | null;
+  };
+}) {
   return (
-    typeof episode.id === "string" &&
-    typeof episode.number === "number" &&
-    Number.isFinite(episode.number) &&
-    episode.number > 0
+    info.title?.english ||
+    info.title?.romaji ||
+    info.title?.native ||
+    "Sem título"
   );
 }
 
-/**
- * Carrega informações do anime pelo AniList através do Anime SDK.
- */
 export const getYoruAnimeInfo = createServerFn({
   method: "GET",
 })
@@ -169,60 +67,121 @@ export const getYoruAnimeInfo = createServerFn({
     id: validateAnimeId(input),
   }))
   .handler(async ({ data }): Promise<AnimeDetail> => {
-    const info = await sdkGet<SdkInfo>("/meta/info", {
-      provider: META_PROVIDER,
-      id: `${META_PROVIDER}:${data.id}`,
-    });
+    const info = await kuhiAnimeInfo(data.id);
 
-    if (info.catalogType !== "ANIME" || info.isAdult) {
+    if (info.isAdult) {
       throw new Error("Este conteúdo não está disponível.");
     }
 
-    const title =
-      info.title.english ||
-      info.title.romaji ||
-      info.title.native ||
-      info.title.userPreferred ||
-      "Sem título";
+    const characters = (info.characters?.edges ?? [])
+      .filter((edge) => edge.node)
+      .map((edge) => ({
+        id: edge.node!.id,
+        name:
+          edge.node!.name?.full ||
+          "Personagem desconhecido",
+        image: edge.node!.image?.large ?? null,
+        role: edge.role ?? "BACKGROUND",
+        actor: edge.voiceActors?.[0]?.name?.full ?? null,
+        actorImage:
+          edge.voiceActors?.[0]?.image?.large ?? null,
+      }));
+
+    const relations = (info.relations?.edges ?? [])
+      .filter((edge) => edge.node)
+      .map((edge) => ({
+        id: edge.node!.id,
+        title: animeTitle(edge.node!),
+        cover:
+          edge.node!.coverImage?.extraLarge ??
+          edge.node!.coverImage?.large ??
+          null,
+        relation: edge.relationType ?? "OTHER",
+        format: edge.node!.format ?? "TV",
+      }));
+
+    const recommendations = (
+      info.recommendations?.nodes ?? []
+    )
+      .map((item) => item.mediaRecommendation)
+      .filter((item): item is NonNullable<typeof item> =>
+        Boolean(item && !item.isAdult),
+      )
+      .map((item) => ({
+        id: item.id,
+        title: animeTitle(item),
+        romaji: item.title?.romaji ?? null,
+        native: item.title?.native ?? null,
+        cover:
+          item.coverImage?.extraLarge ??
+          item.coverImage?.large ??
+          null,
+        banner: item.bannerImage ?? null,
+        score:
+          item.meanScore ??
+          item.averageScore ??
+          null,
+        episodes: item.episodes ?? null,
+        duration: item.duration ?? null,
+        format: item.format ?? "TV",
+        status: item.status ?? "UNKNOWN",
+        season: item.season ?? null,
+        year: item.seasonYear ?? null,
+        genres: item.genres ?? [],
+        synopsis: "",
+        studios: [],
+        nextEpisode: null,
+        popularity: item.popularity ?? 0,
+        favourites: item.favourites ?? 0,
+        source: item.source ?? null,
+        trailer: null,
+      }));
 
     return {
-      id: data.id,
-      title,
-      romaji: info.title.romaji ?? null,
-      native: info.title.native ?? null,
+      id: info.id,
+      title: animeTitle(info),
+      romaji: info.title?.romaji ?? null,
+      native: info.title?.native ?? null,
       cover:
-        info.cover?.large ??
-        info.cover?.medium ??
-        info.cover?.small ??
+        info.coverImage?.extraLarge ??
+        info.coverImage?.large ??
         null,
-      banner: info.banner ?? null,
-      score: info.score ?? null,
-      episodes: info.episodeCount ?? null,
-      duration: info.durationMinutes ?? null,
+      banner: info.bannerImage ?? null,
+      score:
+        info.meanScore ??
+        info.averageScore ??
+        null,
+      episodes: info.episodes ?? null,
+      duration: info.duration ?? null,
       format: info.format ?? "TV",
-      status: info.status ?? "FINISHED",
+      status: info.status ?? "UNKNOWN",
       season: info.season ?? null,
-      year: info.year ?? null,
+      year: info.seasonYear ?? null,
       genres: info.genres ?? [],
       synopsis: plainText(info.description),
-      studios: info.studios ?? [],
-      nextEpisode: null,
-      popularity: 0,
-      favourites: 0,
-      source: null,
+      studios: (info.studios?.nodes ?? []).map(
+        (studio) => studio.name,
+      ),
+      nextEpisode: info.nextAiringEpisode
+        ? {
+            at: info.nextAiringEpisode.airingAt,
+            episode: info.nextAiringEpisode.episode,
+          }
+        : null,
+      popularity: info.popularity ?? 0,
+      favourites: info.favourites ?? 0,
+      source: info.source ?? null,
       trailer: normalizeTrailer(info.trailer),
-      tags: info.tags ?? [],
-      characters: [],
-      relations: [],
-      recommendations: [],
+      tags: (info.tags ?? [])
+        .filter((tag) => tag.rank === undefined || tag.rank >= 60)
+        .map((tag) => tag.name),
+      characters,
+      relations,
+      recommendations,
       streams: [],
     };
   });
 
-/**
- * Procura episódios nos provedores registrados.
- * Mantém o ID original de cada episódio fornecido pelo SDK.
- */
 export const getYoruAnimeEpisodes = createServerFn({
   method: "GET",
 })
@@ -230,62 +189,78 @@ export const getYoruAnimeEpisodes = createServerFn({
     id: validateAnimeId(input),
   }))
   .handler(async ({ data }) => {
-    const animeId = `${META_PROVIDER}:${data.id}`;
+    const result = await kuhiAnimeEpisodes(data.id);
 
-    for (const providerId of CONTENT_PROVIDERS) {
-      try {
-        const episodes = await sdkGet<SdkEpisode[]>(
-          "/meta/content",
-          {
-            provider: META_PROVIDER,
-            id: animeId,
-            contentProvider: providerId,
-          },
-        );
+    const providers = result.providers ?? {};
+    const providerNames = Object.keys(providers);
 
-        if (!Array.isArray(episodes)) continue;
+    const byNumber = new Map<
+      number,
+      {
+        id: string;
+        title: string;
+        number: number;
+        thumbnailUrl: string | null;
+        description: string | null;
+        airDate: string | null;
+        isFiller: boolean;
+        isRecap: boolean;
+        availableLanguages: string[];
+      }
+    >();
 
-        const validEpisodes = episodes
-          .filter(isValidEpisode)
-          .sort((a, b) => a.number - b.number);
+    for (const providerName of providerNames) {
+      const provider = providers[providerName];
 
-        if (validEpisodes.length === 0) continue;
+      for (const language of ["sub", "dub"] as const) {
+        const episodes = provider?.episodes?.[language] ?? [];
 
-        return {
-          available: true,
-          providerId,
-          episodes: validEpisodes.map((episode) => ({
+        for (const episode of episodes) {
+          if (
+            !Number.isFinite(episode.number) ||
+            episode.number <= 0
+          ) {
+            continue;
+          }
+
+          const existing = byNumber.get(episode.number);
+
+          if (existing) {
+            if (!existing.availableLanguages.includes(language)) {
+              existing.availableLanguages.push(language);
+            }
+            continue;
+          }
+
+          byNumber.set(episode.number, {
             id: episode.id,
             title: episode.title ?? "",
             number: episode.number,
-            thumbnailUrl: episode.thumbnailUrl ?? null,
+            thumbnailUrl: episode.image ?? null,
             description: episode.description ?? null,
             airDate: episode.airDate ?? null,
-            isFiller: episode.isFiller ?? false,
-            isRecap: episode.isRecap ?? false,
-            availableLanguages:
-              episode.availableLanguages ?? [],
-          })),
-        };
-      } catch (error) {
-        console.warn(
-          `[Yoru SDK] Falha no provedor ${providerId}:`,
-          error instanceof Error ? error.message : error,
-        );
+            isFiller: episode.filler ?? false,
+            isRecap: false,
+            availableLanguages: [language],
+          });
+        }
       }
     }
 
+    const episodes = [...byNumber.values()].sort(
+      (a, b) => a.number - b.number,
+    );
+
     return {
-      available: false,
-      providerId: null,
-      episodes: [],
+      available: episodes.length > 0,
+      providerId:
+        providerNames.length > 0
+          ? `Kuhi · ${providerNames.join(", ")}`
+          : null,
+      episodes,
     };
   });
 
-/**
- * Resolve o vídeo usando o endpoint oficial do SDK.
- * As URLs do proxy e das legendas são mantidas sem alterações.
- */
 export const getYoruAnimeStream = createServerFn({
   method: "GET",
 })
@@ -300,76 +275,57 @@ export const getYoruAnimeStream = createServerFn({
     const episode = Number(value?.episode);
 
     if (
-      !Number.isFinite(episode) ||
+      !Number.isInteger(episode) ||
       episode <= 0 ||
       episode > 10000
     ) {
       throw new Error("Número de episódio inválido.");
     }
 
-    const allowedLanguages: ContentLanguage[] = [
-      "sub",
-      "dub",
-      "raw",
-    ];
-
-    const language = allowedLanguages.includes(
-      value?.language as ContentLanguage,
-    )
-      ? (value?.language as ContentLanguage)
-      : "sub";
+    const language =
+      value?.language === "dub" ? "dub" : "sub";
 
     return { id, episode, language };
   })
   .handler(async ({ data }) => {
-    const animeId = `${META_PROVIDER}:${data.id}`;
+    const result = await kuhiAnimeExtract(
+      data.id,
+      data.episode,
+      data.language,
+    );
 
-    for (const providerId of CONTENT_PROVIDERS) {
-      try {
-        const result = await sdkGet<{
-          type: string;
-          streams?: SdkVideo[];
-        }>("/meta/stream", {
-          provider: META_PROVIDER,
-          id: animeId,
-          episode: data.episode,
-          contentProvider: providerId,
-          language: data.language,
-        });
+    const streams = (result.streams ?? [])
+      .filter(
+        (stream) =>
+          typeof stream.url === "string" &&
+          /^https?:\/\//i.test(stream.url),
+      )
+      .map((stream) => ({
+        sourceUrl: stream.url,
+        isHLS: stream.type.toLowerCase() === "hls",
+        quality: stream.server ?? stream.type.toUpperCase(),
+        language: stream.audio ?? data.language,
+        mimeType:
+          stream.type.toLowerCase() === "hls"
+            ? "application/vnd.apple.mpegurl"
+            : stream.type.toLowerCase() === "mp4"
+              ? "video/mp4"
+              : undefined,
+        subtitles: stream.subtitles ?? [],
+        intro: stream.intro ?? null,
+        outro: stream.outro ?? null,
+        thumbnailsVtt: stream.thumbnails_vtt ?? null,
+        videoTitle: stream.video_title ?? null,
+      }));
 
-        if (result.type !== "video" || !Array.isArray(result.streams)) {
-          continue;
-        }
-
-        const streams = result.streams
-          .filter(
-            (stream) =>
-              typeof stream.sourceUrl === "string" &&
-              /^https?:\/\//i.test(stream.sourceUrl),
-          )
-          .map((stream) => ({
-            sourceUrl: stream.sourceUrl,
-            isHLS: stream.isHLS,
-            quality: stream.quality,
-            language: stream.language ?? data.language,
-            subtitles: stream.subtitles ?? [],
-          }));
-
-        if (streams.length === 0) continue;
-
-        return {
-          providerId,
-          streams,
-        };
-      } catch (error) {
-        console.warn(
-          `[Yoru SDK] Falha ao resolver ${providerId}:`,
-          error instanceof Error ? error.message : error,
-        );
-      }
+    if (streams.length === 0) {
+      throw new Error(
+        "A Kuhi não encontrou uma fonte de vídeo para este episódio.",
+      );
     }
 
-    throw new Error(
-      "Nenhum provedor conseguiu resolver o vídeo deste episódio.",
-    );
+    return {
+      providerId: result.provider ?? "Kuhi",
+      streams,
+    };
   });
