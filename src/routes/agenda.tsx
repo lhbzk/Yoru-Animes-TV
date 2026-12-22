@@ -2,7 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ErrorState } from "@/components/media";
 import { scoreLabel } from "@/lib/anime";
-import { getSchedule } from "@/lib/anilist-api";
+import { getSchedule } from "@/lib/kuhi-api";
 
 export const Route = createFileRoute("/agenda")({
   validateSearch: (search) => {
