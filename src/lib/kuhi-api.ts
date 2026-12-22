@@ -57,6 +57,21 @@ export type KuhiAnime = {
   } | null;
 };
 
+export type ScheduleDay = {
+  key: string;
+  weekday: string;
+  day: string;
+  full: string;
+  items: {
+    key: string;
+    mediaId: number;
+    title: string;
+    cover: string | null;
+    score: number | null;
+    episode: number;
+    time: string;
+  }[];
+};
 export type KuhiEpisode = {
   id: string;
   number: number;
@@ -399,3 +414,227 @@ export const surpriseAnime = createServerFn({ method: "GET" }).handler(
     return { id: pick.id };
   },
 );
+
+type KuhiScheduleAnime = KuhiAnime & {
+  next_episode?: number | null;
+  airingAt?: number | null;
+  timeUntilAiring?: number | null;
+};
+
+type KuhiScheduleResponse = {
+  page: number;
+  perPage: number;
+  total: number;
+  hasNextPage: boolean;
+  results: KuhiScheduleAnime[];
+};
+
+function scheduleDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const read = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  return {
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
+  };
+}
+
+function scheduleDateKey(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function scheduleAddDays(
+  year: number,
+  month: number,
+  day: number,
+  amount: number,
+) {
+  const date = new Date(Date.UTC(year, month - 1, day + amount));
+
+  return {
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth() + 1,
+    day: date.getUTCDate(),
+  };
+}
+
+function scheduleWeekWindow(offset: number) {
+  const today = scheduleDateParts(new Date());
+
+  const weekday = new Date(
+    Date.UTC(today.year, today.month - 1, today.day),
+  ).getUTCDay();
+
+  const toMonday = weekday === 0 ? -6 : 1 - weekday;
+
+  const monday = scheduleAddDays(
+    today.year,
+    today.month,
+    today.day,
+    toMonday + offset * 7,
+  );
+
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = scheduleAddDays(
+      monday.year,
+      monday.month,
+      monday.day,
+      index,
+    );
+
+    const stamp = new Date(
+      Date.UTC(date.year, date.month - 1, date.day, 15),
+    );
+
+    return {
+      key: scheduleDateKey(date.year, date.month, date.day),
+      weekday: stamp.toLocaleDateString("pt-BR", {
+        timeZone: "UTC",
+        weekday: "short",
+      }),
+      day: stamp.toLocaleDateString("pt-BR", {
+        timeZone: "UTC",
+        day: "2-digit",
+      }),
+      full: stamp.toLocaleDateString("pt-BR", {
+        timeZone: "UTC",
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+      }),
+    };
+  });
+
+  return {
+    days,
+    todayKey: scheduleDateKey(today.year, today.month, today.day),
+    start: Date.UTC(
+      monday.year,
+      monday.month - 1,
+      monday.day,
+      3,
+    ) / 1000,
+    end: Date.UTC(
+      monday.year,
+      monday.month - 1,
+      monday.day + 7,
+      3,
+    ) / 1000,
+  };
+}
+
+export const getSchedule = createServerFn({ method: "GET" })
+  .validator((input: unknown) => {
+    const week = Number(
+      (input as { week?: unknown } | null)?.week ?? 0,
+    );
+
+    return {
+      week: Number.isFinite(week)
+        ? Math.min(8, Math.max(-8, Math.trunc(week)))
+        : 0,
+    };
+  })
+  .handler(async ({ data }) => {
+    const window = scheduleWeekWindow(data.week);
+
+    const buckets = new Map<string, ScheduleDay["items"]>();
+
+    for (const day of window.days) {
+      buckets.set(day.key, []);
+    }
+
+    // O Kuhi só retorna episódios que ainda não estrearam.
+    if (data.week >= 0) {
+      for (let page = 1; page <= 20; page += 1) {
+        const response = await kuhiGet<KuhiScheduleResponse>(
+          "/anime/schedule",
+          {
+            page,
+            per_page: 50,
+          },
+        );
+
+        for (const anime of response.results ?? []) {
+          const airingAt = anime.airingAt;
+          const episode = anime.next_episode;
+
+          if (!airingAt || !episode || anime.isAdult) continue;
+
+          if (airingAt < window.start || airingAt >= window.end) {
+            continue;
+          }
+
+          const date = scheduleDateParts(
+            new Date(airingAt * 1000),
+          );
+
+          const key = scheduleDateKey(
+            date.year,
+            date.month,
+            date.day,
+          );
+
+          const bucket = buckets.get(key);
+
+          if (!bucket) continue;
+
+          const itemKey = `${anime.id}-${episode}`;
+
+          if (bucket.some((item) => item.key === itemKey)) {
+            continue;
+          }
+
+          bucket.push({
+            key: itemKey,
+            mediaId: anime.id,
+            title:
+              anime.title?.english ||
+              anime.title?.romaji ||
+              anime.title?.native ||
+              "Sem título",
+            cover:
+              anime.coverImage?.large ||
+              anime.coverImage?.extraLarge ||
+              null,
+            score: anime.averageScore ?? anime.meanScore ?? null,
+            episode,
+            time: new Date(airingAt * 1000).toLocaleTimeString(
+              "pt-BR",
+              {
+                timeZone: "America/Sao_Paulo",
+                hour: "2-digit",
+                minute: "2-digit",
+              },
+            ),
+          });
+        }
+
+        const lastAiring = response.results?.at(-1)?.airingAt;
+
+        if (
+          !response.hasNextPage ||
+          (lastAiring !== undefined && lastAiring >= window.end)
+        ) {
+          break;
+        }
+      }
+    }
+
+    return {
+      week: data.week,
+      todayKey: window.todayKey,
+      days: window.days.map((day) => ({
+        ...day,
+        items: buckets.get(day.key) ?? [],
+      })),
+    };
+  });
