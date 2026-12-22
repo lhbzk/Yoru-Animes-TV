@@ -1,11 +1,14 @@
+
 import { createServerFn } from "@tanstack/react-start";
 import type { ContentLanguage } from "anime-sdk";
 
 import { initializeAnimeSdkProviders } from "@/lib/anime-sdk-providers";
 import {
   getAnimeSdkEpisodes,
+  getAnimeSdkInfo,
   resolveAnimeSdkStream,
 } from "@/lib/anime-sdk";
+import { plainText, type AnimeDetail } from "@/lib/anime";
 
 function validateAnimeId(input: unknown) {
   const id = Number(
@@ -22,6 +25,68 @@ function validateAnimeId(input: unknown) {
 
   return id;
 }
+
+/**
+ * Carrega as informações do anime pelo anime-sdk.
+ */
+export const getYoruAnimeInfo = createServerFn({
+  method: "GET",
+})
+  .validator((input: unknown) => ({
+    id: validateAnimeId(input),
+  }))
+  .handler(async ({ data }): Promise<AnimeDetail> => {
+    const info = await getAnimeSdkInfo(data.id);
+
+    const title =
+      info.title.english ||
+      info.title.romaji ||
+      info.title.native ||
+      info.title.userPreferred ||
+      "Sem título";
+
+    const trailer = info.trailer?.id
+      ? {
+          id: info.trailer.id,
+          site: info.trailer.site?.toLowerCase() ?? "",
+        }
+      : null;
+
+    return {
+      id: data.id,
+      title,
+      romaji: info.title.romaji ?? null,
+      native: info.title.native ?? null,
+      cover:
+        info.cover?.large ??
+        info.cover?.medium ??
+        info.cover?.small ??
+        null,
+      banner: info.banner ?? null,
+      score: info.score ?? null,
+      episodes: info.episodeCount ?? null,
+      duration: info.durationMinutes ?? null,
+      format: info.format ?? "TV",
+      status: info.status ?? "FINISHED",
+      season: info.season ?? null,
+      year: info.year ?? null,
+      genres: info.genres ?? [],
+      synopsis: plainText(info.description),
+      studios: info.studios ?? [],
+      nextEpisode: null,
+      popularity: 0,
+      favourites: 0,
+      source: null,
+      trailer,
+      tags: (info.tags ?? []).map((tag) =>
+        typeof tag === "string" ? tag : tag.name,
+      ),
+      characters: [],
+      relations: [],
+      recommendations: [],
+      streams: [],
+    };
+  });
 
 /**
  * Carrega episódios disponíveis.
@@ -52,6 +117,11 @@ export const getYoruAnimeEpisodes = createServerFn({
         id: episode.id,
         title: episode.title,
         number: episode.number,
+        thumbnailUrl: episode.thumbnailUrl ?? null,
+        description: episode.description ?? null,
+        airDate: episode.airDate ?? null,
+        isFiller: episode.isFiller ?? false,
+        isRecap: episode.isRecap ?? false,
         availableLanguages: episode.availableLanguages ?? [],
       })),
     };
@@ -59,8 +129,6 @@ export const getYoruAnimeEpisodes = createServerFn({
 
 /**
  * Resolve a fonte de vídeo de um episódio.
- *
- * As URLs são resolvidas sob demanda e não ficam em cache.
  */
 export const getYoruAnimeStream = createServerFn({
   method: "GET",
@@ -73,7 +141,6 @@ export const getYoruAnimeStream = createServerFn({
     } | null;
 
     const id = validateAnimeId(value);
-
     const episode = Number(value?.episode);
 
     if (
@@ -96,11 +163,7 @@ export const getYoruAnimeStream = createServerFn({
       ? (value?.language as ContentLanguage)
       : "sub";
 
-    return {
-      id,
-      episode,
-      language,
-    };
+    return { id, episode, language };
   })
   .handler(async ({ data }) => {
     initializeAnimeSdkProviders();
@@ -130,7 +193,9 @@ export const getYoruAnimeStream = createServerFn({
       }));
 
     if (streams.length === 0) {
-      throw new Error("Nenhuma fonte de vídeo válida foi encontrada.");
+      throw new Error(
+        "Nenhuma fonte de vídeo válida foi encontrada.",
+      );
     }
 
     return {
