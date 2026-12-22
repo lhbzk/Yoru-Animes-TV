@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+
+import { useEffect, useState, useCallback } from "react";
 import {
   Link,
   createFileRoute,
@@ -8,6 +9,7 @@ import {
   ArrowLeft,
   Clapperboard,
   Play,
+  SkipForward,
 } from "lucide-react";
 
 import { ErrorState } from "@/components/media";
@@ -124,8 +126,38 @@ function WatchPage() {
     (item) => item.number === selectedEpisode,
   );
 
+  const currentIndex = content.episodes.findIndex(
+    (item) => item.number === selectedEpisode,
+  );
+
+  const nextEpisode =
+    currentIndex >= 0
+      ? content.episodes[currentIndex + 1] ?? null
+      : null;
+
+  const previousEpisode =
+    currentIndex > 0
+      ? content.episodes[currentIndex - 1] ?? null
+      : null;
+
   const hasSub = episode?.availableLanguages.includes("sub") ?? false;
   const hasDub = episode?.availableLanguages.includes("dub") ?? false;
+
+  const progressKey = `yoru-progress-${anime.id}-${selectedEpisode}-${audioType}`;
+
+  const goToNextEpisode = useCallback(() => {
+    if (!nextEpisode) return;
+
+    setSelectedEpisode(nextEpisode.number);
+
+    if (!nextEpisode.availableLanguages.includes(audioType)) {
+      setAudioType(
+        nextEpisode.availableLanguages.includes("sub") ? "sub" : "dub",
+      );
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [nextEpisode, audioType]);
 
   useEffect(() => {
     let cancelled = false;
@@ -234,6 +266,8 @@ function WatchPage() {
             poster={episode?.thumbnailUrl ?? anime.cover}
             sources={streams}
             resolving={resolving}
+            progressKey={progressKey}
+            onNextEpisode={goToNextEpisode}
           />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -271,6 +305,28 @@ function WatchPage() {
                 </option>
               </select>
             </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => previousEpisode && setSelectedEpisode(previousEpisode.number)}
+              disabled={!previousEpisode}
+              className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted transition hover:border-accent hover:text-fg disabled:opacity-30"
+            >
+              <ArrowLeft className="size-4" />
+              Episódio anterior
+            </button>
+
+            <button
+              type="button"
+              onClick={goToNextEpisode}
+              disabled={!nextEpisode}
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-30"
+            >
+              Próximo episódio
+              <SkipForward className="size-4" />
+            </button>
           </div>
 
           {content.providerId && (
@@ -371,3 +427,4 @@ function WatchPage() {
     </main>
   );
 }
+ 
