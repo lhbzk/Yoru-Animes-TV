@@ -1,4 +1,15 @@
 
+import { createServerFn } from "@tanstack/react-start";
+import {
+  type AnimeCard,
+  type ExploreSearch,
+  type PageInfo,
+  currentSeason,
+  parseExplore,
+  plainText,
+  shiftSeason,
+} from "@/lib/anime";
+
 const KUHI_API_URL = (
   process.env.KUHI_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
@@ -42,32 +53,6 @@ export type KuhiAnime = {
     id?: string;
     site?: string;
   } | null;
-  characters?: {
-    edges?: {
-      role?: string;
-      node?: {
-        id: number;
-        name?: { full?: string };
-        image?: { large?: string };
-      };
-      voiceActors?: {
-        id: number;
-        name?: { full?: string };
-        image?: { large?: string };
-      }[];
-    }[];
-  };
-  relations?: {
-    edges?: {
-      relationType?: string;
-      node?: KuhiAnime;
-    }[];
-  };
-  recommendations?: {
-    nodes?: {
-      mediaRecommendation?: KuhiAnime;
-    }[];
-  };
 };
 
 export type KuhiEpisode = {
@@ -134,15 +119,71 @@ export type KuhiExtractResponse = {
   subtitles?: KuhiStream["subtitles"];
 };
 
+type KuhiCollection = {
+  page: number;
+  perPage: number;
+  total: number;
+  hasNextPage: boolean;
+  results: KuhiAnime[];
+};
+
+function mapAnime(media: KuhiAnime): AnimeCard {
+  const trailer =
+    media.trailer?.id && media.trailer.site
+      ? {
+          id: media.trailer.id,
+          site: media.trailer.site.toLowerCase(),
+        }
+      : null;
+
+  return {
+    id: media.id,
+    title:
+      media.title?.english ||
+      media.title?.romaji ||
+      media.title?.native ||
+      "Sem título",
+    romaji: media.title?.romaji ?? null,
+    native: media.title?.native ?? null,
+    cover:
+      media.coverImage?.extraLarge ||
+      media.coverImage?.large ||
+      null,
+    banner: media.bannerImage ?? null,
+    score: media.averageScore ?? media.meanScore ?? null,
+    episodes: media.episodes ?? null,
+    duration: media.duration ?? null,
+    format: media.format ?? "TV",
+    status: media.status ?? "FINISHED",
+    season: media.season ?? null,
+    year: media.seasonYear ?? null,
+    genres: media.genres ?? [],
+    synopsis: plainText(media.description),
+    studios: media.studios?.nodes?.map((studio) => studio.name) ?? [],
+    nextEpisode: media.nextAiringEpisode
+      ? {
+          at: media.nextAiringEpisode.airingAt,
+          episode: media.nextAiringEpisode.episode,
+        }
+      : null,
+    popularity: media.popularity ?? 0,
+    favourites: media.favourites ?? 0,
+    source: media.source ?? null,
+    trailer,
+  };
+}
+
 export async function kuhiGet<T>(
   path: string,
-  params?: Record<string, string | number>,
+  params?: Record<string, string | number | undefined>,
 ): Promise<T> {
   const url = new URL(`${KUHI_API_URL}${path}`);
 
   if (params) {
     for (const [key, value] of Object.entries(params)) {
-      url.searchParams.set(key, String(value));
+      if (value !== undefined && value !== "") {
+        url.searchParams.set(key, String(value));
+      }
     }
   }
 
@@ -168,6 +209,133 @@ export async function kuhiGet<T>(
   return result as T;
 }
 
+function collectionInfo(data: KuhiCollection): PageInfo {
+  const perPage = Math.max(1, data.perPage || 20);
+  const total = data.total ?? 0;
+
+  return {
+    total,
+    currentPage: data.page ?? 1,
+    lastPage: Math.max(1, Math.ceil(total / perPage)),
+    hasNextPage: Boolean(data.hasNextPage),
+  };
+}
+
+async function kuhiCollection(
+  endpoint: string,
+  params: Record<string, string | number | undefined>,
+) {
+  const result = await kuhiGet<KuhiCollection>(endpoint, params);
+
+  return {
+    media: (result.results ?? [])
+      .filter((anime) => !anime.isAdult)
+      .map(mapAnime),
+    info: collectionInfo(result),
+  };
+}
+
+export type HomeFeed = {
+  featured: AnimeCard | null;
+  airing: AnimeCard[];
+  popular: AnimeCard[];
+  top: AnimeCard[];
+  season: AnimeCard[];
+  upcoming: AnimeCard[];
+  seasonName: string;
+  seasonYear: number;
+  nextSeasonName: string;
+  nextSeasonYear: number;
+};
+
+export const getHome = createServerFn({ method: "GET" }).handler(
+  async (): Promise<HomeFeed> => {
+    const now = currentSeason();
+    const next = shiftSeason(now, 1);
+
+    const [airing, popular, top, season, upcoming] = await Promise.all([
+      kuhiCollection("/anime/filter", {
+        status: "RELEASING",
+        sort: "TRENDING_DESC",
+        page: 1,
+        per_page: 12,
+      }),
+      kuhiCollection("/anime/popular", {
+        page: 1,
+        per_page: 12,
+      }),
+      kuhiCollection("/anime/filter", {
+        sort: "SCORE_DESC",
+        page: 1,
+        per_page: 12,
+      }),
+      kuhiCollection("/anime/filter", {
+        season: now.season,
+        year: now.year,
+        sort: "POPULARITY_DESC",
+        page: 1,
+        per_page: 12,
+      }),
+      kuhiCollection("/anime/filter", {
+        season: next.season,
+        year: next.year,
+        sort: "POPULARITY_DESC",
+        page: 1,
+        per_page: 12,
+      }),
+    ]);
+
+    const featured =
+      airing.media.find((anime) => anime.banner && anime.synopsis) ??
+      airing.media[0] ??
+      season.media[0] ??
+      popular.media[0] ??
+      null;
+
+    return {
+      featured,
+      airing: airing.media,
+      popular: popular.media,
+      top: top.media,
+      season: season.media,
+      upcoming: upcoming.media,
+      seasonName: now.season,
+      seasonYear: now.year,
+      nextSeasonName: next.season,
+      nextSeasonYear: next.year,
+    };
+  },
+);
+
+export const browseAnime = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    parseExplore((input ?? {}) as Record<string, unknown>),
+  )
+  .handler(async ({ data }: { data: ExploreSearch }) => {
+    const params = {
+      page: data.page,
+      per_page: 24,
+    };
+
+    const result = data.q
+      ? await kuhiCollection("/anime/search", {
+          ...params,
+          query: data.q,
+        })
+      : await kuhiCollection("/anime/filter", {
+          ...params,
+          genre: data.genre || undefined,
+          format: data.format === "ALL" ? undefined : data.format,
+          status: data.status === "ALL" ? undefined : data.status,
+          sort: data.sort,
+        });
+
+    return {
+      info: result.info,
+      media: result.media,
+    };
+  });
+
 export function kuhiAnimeInfo(id: number) {
   return kuhiGet<KuhiAnime>(`/anime/info/${id}`);
 }
@@ -189,3 +357,24 @@ export function kuhiAnimeExtract(
     },
   );
 }
+
+export const surpriseAnime = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const page = 1 + Math.floor(Math.random() * 10);
+
+    const result = await kuhiGet<KuhiCollection>("/anime/popular", {
+      page,
+      per_page: 20,
+    });
+
+    const pool = (result.results ?? []).filter((anime) => !anime.isAdult);
+
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+
+    if (!pick) {
+      throw new Error("Não achei um anime agora. Tente de novo.");
+    }
+
+    return { id: pick.id };
+  },
+);
