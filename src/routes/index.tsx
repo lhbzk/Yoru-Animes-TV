@@ -15,7 +15,7 @@ import {
   statusLabel,
   type AnimeCard as Anime,
 } from "@/lib/anime";
-import { getHome, surpriseAnime } from "@/lib/anilist-api";
+import { getHome, surpriseAnime } from "@/lib/kuhi-api";
 import { useLibrary } from "@/lib/library";
 
 export const Route = createFileRoute("/")({
@@ -27,7 +27,13 @@ export const Route = createFileRoute("/")({
   ),
   errorComponent: ({ error }) => (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <ErrorState message={error instanceof Error ? error.message : "Não deu para carregar o início."} />
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : "Não deu para carregar o início."
+        }
+      />
     </div>
   ),
   component: Home,
@@ -51,7 +57,11 @@ function Home() {
           action={
             <Link
               to="/explorar"
-              search={{ ...exploreDefaults, status: "RELEASING", sort: "TRENDING_DESC" }}
+              search={{
+                ...exploreDefaults,
+                status: "RELEASING",
+                sort: "TRENDING_DESC",
+              }}
               className="text-sm text-muted"
             >
               Ver tudo
@@ -71,7 +81,14 @@ function Home() {
           action={
             <Link
               to="/temporada"
-              search={seasonSearch({ season: data.seasonName as "WINTER" | "SPRING" | "SUMMER" | "FALL", year: data.seasonYear })}
+              search={seasonSearch({
+                season: data.seasonName as
+                  | "WINTER"
+                  | "SPRING"
+                  | "SUMMER"
+                  | "FALL",
+                year: data.seasonYear,
+              })}
               className="text-sm text-muted"
             >
               Ver temporada
@@ -89,7 +106,14 @@ function Home() {
           kicker="Notas"
           title="Melhor avaliados"
           action={
-            <Link to="/explorar" search={{ ...exploreDefaults, sort: "SCORE_DESC" }} className="text-sm text-muted">
+            <Link
+              to="/explorar"
+              search={{
+                ...exploreDefaults,
+                sort: "SCORE_DESC",
+              }}
+              className="text-sm text-muted"
+            >
               Ver ranking
             </Link>
           }
@@ -107,7 +131,10 @@ function Home() {
           action={
             <Link
               to="/explorar"
-              search={{ ...exploreDefaults, sort: "POPULARITY_DESC" }}
+              search={{
+                ...exploreDefaults,
+                sort: "POPULARITY_DESC",
+              }}
               className="text-sm text-muted"
             >
               Ver tudo
@@ -128,7 +155,11 @@ function Home() {
             <Link
               to="/temporada"
               search={seasonSearch({
-                season: data.nextSeasonName as "WINTER" | "SPRING" | "SUMMER" | "FALL",
+                season: data.nextSeasonName as
+                  | "WINTER"
+                  | "SPRING"
+                  | "SUMMER"
+                  | "FALL",
                 year: data.nextSeasonYear,
               })}
               className="text-sm text-muted"
@@ -225,24 +256,34 @@ function Hero({ anime }: { anime: Anime }) {
             {anime.title}
           </h1>
 
-          {anime.native ? <p className="mt-1 text-sm text-muted">{anime.native}</p> : null}
+          {anime.native ? (
+            <p className="mt-1 text-sm text-muted">{anime.native}</p>
+          ) : null}
 
           <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-fg/90">
             {anime.synopsis}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
-            {score ? <span className="font-medium text-fg">{score} / 10</span> : null}
+            {score ? (
+              <span className="font-medium text-fg">{score} / 10</span>
+            ) : null}
             {anime.episodes ? <span>{anime.episodes} eps</span> : null}
             {anime.studios[0] ? <span>{anime.studios[0]}</span> : null}
             {anime.nextEpisode ? (
-              <span>Ep. {anime.nextEpisode.episode} · {formatAir(anime.nextEpisode.at)}</span>
+              <span>
+                Ep. {anime.nextEpisode.episode} ·{" "}
+                {formatAir(anime.nextEpisode.at)}
+              </span>
             ) : null}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
             {anime.genres.slice(0, 3).map((genre) => (
-              <span key={genre} className="rounded-full bg-surface/80 px-3 py-1 text-xs text-fg">
+              <span
+                key={genre}
+                className="rounded-full bg-surface/80 px-3 py-1 text-xs text-fg"
+              >
                 {genreLabel(genre)}
               </span>
             ))}
@@ -281,9 +322,16 @@ function SurpriseButton() {
           setMessage(null);
 
           void surpriseAnime()
-            .then((pick) => navigate({ to: "/anime/$id", params: { id: String(pick.id) } }))
+            .then((pick) =>
+              navigate({
+                to: "/anime/$id",
+                params: { id: String(pick.id) },
+              }),
+            )
             .catch((error: unknown) => {
-              setMessage(error instanceof Error ? error.message : "Tente de novo.");
+              setMessage(
+                error instanceof Error ? error.message : "Tente de novo.",
+              );
             })
             .finally(() => setBusy(false));
         }}
@@ -302,7 +350,9 @@ function ContinueRail() {
   const entries = useLibrary((state) => state.entries);
 
   const watching = Object.values(entries)
-    .filter((entry) => entry.status === "vendo" || entry.status === "pausado")
+    .filter(
+      (entry) => entry.status === "vendo" || entry.status === "pausado",
+    )
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   if (!watching.length) return null;
