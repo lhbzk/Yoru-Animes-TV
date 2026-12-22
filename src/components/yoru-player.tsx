@@ -57,7 +57,9 @@ export function YoruPlayer({
     const video = videoRef.current;
     const sourceUrl = src;
 
-    if (!video || !sourceUrl) return;
+    if (video === null || typeof sourceUrl !== "string" || !sourceUrl) {
+      return;
+    }
 
     let hls: Hls | null = null;
     let cancelled = false;
@@ -68,6 +70,7 @@ export function YoruPlayer({
     setDuration(0);
 
     const handleLoaded = () => setLoading(false);
+
     const handleError = () => {
       setLoading(false);
       setError(true);
@@ -77,16 +80,23 @@ export function YoruPlayer({
     video.addEventListener("canplay", handleLoaded);
     video.addEventListener("error", handleError);
 
-    function loadSource() {
+    function loadSource(
+      videoElement: HTMLVideoElement,
+      url: string,
+    ) {
       if (!isHLS) {
-        video.src = sourceUrl;
-        video.load();
+        videoElement.src = url;
+        videoElement.load();
         return;
       }
 
-      if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = sourceUrl;
-        video.load();
+      if (
+        videoElement.canPlayType(
+          "application/vnd.apple.mpegurl",
+        )
+      ) {
+        videoElement.src = url;
+        videoElement.load();
         return;
       }
 
@@ -97,14 +107,18 @@ export function YoruPlayer({
         });
 
         hls = instance;
-        instance.attachMedia(video);
+        instance.attachMedia(videoElement);
 
         instance.on(Hls.Events.MEDIA_ATTACHED, () => {
-          if (!cancelled) instance.loadSource(sourceUrl);
+          if (!cancelled) {
+            instance.loadSource(url);
+          }
         });
 
         instance.on(Hls.Events.MANIFEST_PARSED, () => {
-          if (!cancelled) setLoading(false);
+          if (!cancelled) {
+            setLoading(false);
+          }
         });
 
         instance.on(Hls.Events.ERROR, (_event, data) => {
@@ -129,7 +143,7 @@ export function YoruPlayer({
       setError(true);
     }
 
-    loadSource();
+    loadSource(video, sourceUrl);
 
     return () => {
       cancelled = true;
@@ -150,10 +164,20 @@ export function YoruPlayer({
     const video = videoRef.current;
     if (!video) return;
 
-    const syncTime = () => setCurrentTime(video.currentTime || 0);
-    const syncDuration = () =>
-      setDuration(Number.isFinite(video.duration) ? video.duration : 0);
-    const syncPlay = () => setPlaying(!video.paused);
+    const syncTime = () => {
+      setCurrentTime(video.currentTime || 0);
+    };
+
+    const syncDuration = () => {
+      setDuration(
+        Number.isFinite(video.duration) ? video.duration : 0,
+      );
+    };
+
+    const syncPlay = () => {
+      setPlaying(!video.paused);
+    };
+
     const syncVolume = () => {
       setVolume(video.volume);
       setMuted(video.muted);
@@ -243,18 +267,29 @@ export function YoruPlayer({
           onEnded={() => setPlaying(false)}
         >
           {src && !isHLS ? (
-            <source src={src} type={mimeType || "video/mp4"} />
+            <source
+              src={src}
+              type={mimeType || "video/mp4"}
+            />
           ) : null}
+
           Seu navegador não suporta reprodução de vídeo HTML5.
         </video>
 
         {!src ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_center,_#25201f_0%,_#08090b_72%)] px-5 text-center">
             <div className="grid size-16 place-items-center rounded-full border border-accent/40 bg-accent/10 text-accent">
-              <Play className="ml-1 size-7" fill="currentColor" />
+              <Play
+                className="ml-1 size-7"
+                fill="currentColor"
+              />
             </div>
+
             <div>
-              <p className="font-display text-2xl">YORU PLAYER</p>
+              <p className="font-display text-2xl">
+                YORU PLAYER
+              </p>
+
               <p className="mt-1 text-sm text-white/60">
                 Aguardando uma fonte de vídeo
               </p>
@@ -271,8 +306,8 @@ export function YoruPlayer({
         {src && error ? (
           <div className="absolute inset-0 grid place-items-center bg-black/75 px-5 text-center">
             <p className="max-w-sm text-sm text-white">
-              Não foi possível reproduzir este vídeo. A fonte pode estar
-              indisponível ou bloquear a reprodução.
+              Não foi possível reproduzir este vídeo. A fonte pode
+              estar indisponível ou bloquear a reprodução.
             </p>
           </div>
         ) : null}
@@ -293,7 +328,11 @@ export function YoruPlayer({
             disabled={!src || duration <= 0}
             onChange={(event) => {
               const next = Number(event.currentTarget.value);
-              if (videoRef.current) videoRef.current.currentTime = next;
+
+              if (videoRef.current) {
+                videoRef.current.currentTime = next;
+              }
+
               setCurrentTime(next);
             }}
           />
@@ -310,7 +349,11 @@ export function YoruPlayer({
               aria-label={playing ? "Pausar" : "Reproduzir"}
               className="yoru-player-button"
             >
-              {playing ? <Pause /> : <Play className="ml-0.5" />}
+              {playing ? (
+                <Pause />
+              ) : (
+                <Play className="ml-0.5" />
+              )}
             </button>
 
             <button
@@ -337,12 +380,18 @@ export function YoruPlayer({
 
             <button
               type="button"
-              onClick={() => changeVolume(muted ? Math.max(volume, 0.5) : 0)}
+              onClick={() =>
+                changeVolume(muted ? Math.max(volume, 0.5) : 0)
+              }
               disabled={!src}
               aria-label={muted ? "Ativar som" : "Silenciar"}
               className="yoru-player-button hidden sm:inline-flex"
             >
-              {muted || volume === 0 ? <VolumeX /> : <Volume2 />}
+              {muted || volume === 0 ? (
+                <VolumeX />
+              ) : (
+                <Volume2 />
+              )}
             </button>
 
             <input
@@ -354,12 +403,17 @@ export function YoruPlayer({
               step={0.05}
               value={muted ? 0 : volume}
               disabled={!src}
-              onChange={(event) => changeVolume(Number(event.currentTarget.value))}
+              onChange={(event) =>
+                changeVolume(Number(event.currentTarget.value))
+              }
             />
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="sr-only" htmlFor="yoru-playback-rate">
+            <label
+              className="sr-only"
+              htmlFor="yoru-playback-rate"
+            >
               Velocidade
             </label>
 
@@ -371,7 +425,10 @@ export function YoruPlayer({
               onChange={(event) => {
                 const next = Number(event.currentTarget.value);
                 setPlaybackRate(next);
-                if (videoRef.current) videoRef.current.playbackRate = next;
+
+                if (videoRef.current) {
+                  videoRef.current.playbackRate = next;
+                }
               }}
               className="h-9 rounded-lg border border-white/10 bg-white/5 px-2 text-xs text-white outline-none disabled:opacity-40"
             >
