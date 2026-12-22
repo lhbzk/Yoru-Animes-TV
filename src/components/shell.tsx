@@ -1,5 +1,13 @@
+
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bookmark, CalendarDays, Clapperboard, Compass, Search, SunMedium, Tv } from "lucide-react";
+import {
+  Bookmark,
+  CalendarDays,
+  Compass,
+  Search,
+  SunMedium,
+  Tv,
+} from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { exploreDefaults, seasonSearch, type ExploreSearch } from "@/lib/anime";
 import { useLibrary } from "@/lib/library";
@@ -14,6 +22,7 @@ const NAV = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+
   useEffect(() => {
     void useLibrary.persist.rehydrate();
   }, []);
@@ -22,20 +31,29 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col pb-16 md:pb-0">
       <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-          <Link to="/" className="flex shrink-0 items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-full bg-accent text-accent-fg">
-              <Clapperboard className="size-4" aria-hidden="true" />
-            </span>
-            <span className="font-display text-2xl leading-none">Yoru</span>
+          <Link to="/" className="flex shrink-0 items-center">
+            <img
+              src="/yoru-logo.webp"
+              alt="Yoru"
+              className="h-12 w-28 object-contain object-left"
+            />
           </Link>
+
           <nav className="hidden items-center gap-1 md:flex" aria-label="Principal">
             {NAV.slice(1).map((item) => (
-              <NavLink key={item.to} to={item.to} label={item.label} active={isActive(pathname, item.to)} />
+              <NavLink
+                key={item.to}
+                to={item.to}
+                label={item.label}
+                active={isActive(pathname, item.to)}
+              />
             ))}
           </nav>
+
           <div className="ml-auto hidden w-full max-w-xs md:block">
             <SearchForm />
           </div>
+
           <Link
             to="/explorar"
             search={exploreDefaults}
@@ -46,13 +64,20 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
         </div>
       </header>
+
       <div className="flex-1">{children}</div>
+
       <footer className="mt-16 border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-display text-lg text-fg">Yoru</p>
-          <p>Catálogo via AniList. A lista fica só neste aparelho.</p>
+          <img
+            src="/yoru-logo.webp"
+            alt="Yoru"
+            className="h-12 w-28 object-contain object-left"
+          />
+          <p>A sua experiência de animes em um só lugar.</p>
         </div>
       </footer>
+
       <nav
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-bg/95 backdrop-blur md:hidden"
         aria-label="Principal"
@@ -60,6 +85,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {NAV.map((item) => {
           const Icon = item.icon;
           const active = isActive(pathname, item.to);
+
           return (
             <Link
               key={item.to}
@@ -88,12 +114,31 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function NavLink({ to, label, active }: { to: (typeof NAV)[number]["to"]; label: string; active: boolean }) {
+function NavLink({
+  to,
+  label,
+  active,
+}: {
+  to: (typeof NAV)[number]["to"];
+  label: string;
+  active: boolean;
+}) {
   return (
     <Link
       to={to}
-      search={to === "/explorar" ? exploreDefaults : to === "/temporada" ? seasonSearch() : to === "/agenda" ? { week: 0 } : undefined}
-      className={"rounded-full px-3 py-2 text-sm " + (active ? "bg-surface text-fg" : "text-muted")}
+      search={
+        to === "/explorar"
+          ? exploreDefaults
+          : to === "/temporada"
+            ? seasonSearch()
+            : to === "/agenda"
+              ? { week: 0 }
+              : undefined
+      }
+      className={
+        "rounded-full px-3 py-2 text-sm " +
+        (active ? "bg-surface text-fg" : "text-muted")
+      }
     >
       {label}
     </Link>
@@ -111,11 +156,13 @@ function SearchForm() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+
     const search: ExploreSearch = {
       ...exploreDefaults,
       q: q.trim(),
       sort: q.trim() ? "POPULARITY_DESC" : "TRENDING_DESC",
     };
+
     void navigate({ to: "/explorar", search });
   }
 
