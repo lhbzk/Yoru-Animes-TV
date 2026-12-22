@@ -26,6 +26,37 @@ function validateAnimeId(input: unknown) {
   return id;
 }
 
+function normalizeTrailer(value: string | null | undefined) {
+  if (!value || typeof value !== "string") return null;
+
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase();
+
+    let id: string | null = null;
+
+    if (hostname.includes("youtu.be")) {
+      id = url.pathname.split("/").filter(Boolean)[0] ?? null;
+    } else if (
+      hostname.includes("youtube.com") ||
+      hostname.includes("youtube-nocookie.com")
+    ) {
+      id =
+        url.searchParams.get("v") ??
+        url.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/)?.[1] ??
+        null;
+    }
+
+    if (id) {
+      return { id, site: "youtube" };
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Carrega as informações do anime pelo anime-sdk.
  */
@@ -44,13 +75,6 @@ export const getYoruAnimeInfo = createServerFn({
       info.title.native ||
       info.title.userPreferred ||
       "Sem título";
-
-    const trailer = info.trailer?.id
-      ? {
-          id: info.trailer.id,
-          site: info.trailer.site?.toLowerCase() ?? "",
-        }
-      : null;
 
     return {
       id: data.id,
@@ -77,10 +101,8 @@ export const getYoruAnimeInfo = createServerFn({
       popularity: 0,
       favourites: 0,
       source: null,
-      trailer,
-      tags: (info.tags ?? []).map((tag) =>
-        typeof tag === "string" ? tag : tag.name,
-      ),
+      trailer: normalizeTrailer(info.trailer),
+      tags: info.tags ?? [],
       characters: [],
       relations: [],
       recommendations: [],
