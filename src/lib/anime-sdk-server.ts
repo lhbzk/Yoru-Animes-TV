@@ -1,4 +1,3 @@
-
 import { createServerFn } from "@tanstack/react-start";
 
 import {
@@ -10,7 +9,6 @@ import {
   kuhiAnimeEpisodes,
   kuhiAnimeExtract,
   kuhiAnimeInfo,
-  type KuhiEpisode,
 } from "@/lib/kuhi-api";
 
 function validateAnimeId(input: unknown) {
@@ -190,7 +188,6 @@ export const getYoruAnimeEpisodes = createServerFn({
   }))
   .handler(async ({ data }) => {
     const result = await kuhiAnimeEpisodes(data.id);
-
     const providers = result.providers ?? {};
     const providerNames = Object.keys(providers);
 
@@ -298,29 +295,50 @@ export const getYoruAnimeStream = createServerFn({
       .filter(
         (stream) =>
           typeof stream.url === "string" &&
-          /^https?:\/\//i.test(stream.url),
+          /^https?:\/\//i.test(stream.url) &&
+          typeof stream.type === "string",
       )
-      .map((stream) => ({
-        sourceUrl: stream.url,
-        isHLS: stream.type.toLowerCase() === "hls",
-        quality: stream.server ?? stream.type.toUpperCase(),
-        language: stream.audio ?? data.language,
-        mimeType:
-          stream.type.toLowerCase() === "hls"
-            ? "application/vnd.apple.mpegurl"
-            : stream.type.toLowerCase() === "mp4"
-              ? "video/mp4"
-              : undefined,
-        subtitles: stream.subtitles ?? [],
-        intro: stream.intro ?? null,
-        outro: stream.outro ?? null,
-        thumbnailsVtt: stream.thumbnails_vtt ?? null,
-        videoTitle: stream.video_title ?? null,
-      }));
+      .map((stream, index) => {
+        const streamType = stream.type.toLowerCase();
+        const subtitles = (stream.subtitles ?? [])
+          .filter(
+            (track) =>
+              typeof track.url === "string" &&
+              /^https?:\/\//i.test(track.url),
+          )
+          .map((track) => ({
+            url: track.url,
+            language: track.language || "Legenda",
+            format: (track.format || "unknown").toLowerCase(),
+            default: Boolean(track.default),
+          }));
+
+        return {
+          sourceUrl: stream.url,
+          isHLS: streamType === "hls",
+          quality:
+            stream.server?.trim() ||
+            `Servidor ${index + 1}`,
+          language: stream.audio ?? data.language,
+          mimeType:
+            streamType === "hls"
+              ? "application/vnd.apple.mpegurl"
+              : streamType === "mp4"
+                ? "video/mp4"
+                : undefined,
+          subtitles,
+          intro: stream.intro ?? null,
+          outro: stream.outro ?? null,
+          thumbnailsVtt: stream.thumbnails_vtt ?? null,
+          videoTitle: stream.video_title ?? null,
+        };
+      });
 
     if (streams.length === 0) {
       throw new Error(
-        "A Kuhi não encontrou uma fonte de vídeo para este episódio.",
+        data.language === "dub"
+          ? "A Kuhi não encontrou uma fonte dublada para este episódio."
+          : "A Kuhi não encontrou uma fonte de vídeo para este episódio.",
       );
     }
 
