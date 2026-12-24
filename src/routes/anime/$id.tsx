@@ -13,7 +13,22 @@ import {
   sourceLabel,
   statusLabel,
 } from "@/lib/anime";
-import { getYoruAnimeInfo } from "@/lib/anime-sdk-server";
+import {
+  getYoruAnimeEpisodes,
+  getYoruAnimeInfo,
+} from "@/lib/anime-sdk-server";
+
+type Episode = {
+  id: string;
+  title: string;
+  number: number;
+  thumbnailUrl: string | null;
+  description: string | null;
+  airDate: string | null;
+  isFiller: boolean;
+  isRecap: boolean;
+  availableLanguages: string[];
+};
 
 export const Route = createFileRoute("/anime/$id")({
   loader: async ({ params }) => {
@@ -29,13 +44,24 @@ export const Route = createFileRoute("/anime/$id")({
       throw notFound();
     }
 
-    return anime;
+    let episodes: Episode[] = [];
+
+    try {
+      const content = await getYoruAnimeEpisodes({ data: { id } });
+      episodes = content.episodes ?? [];
+    } catch (error) {
+      console.error("[Yoru] Erro ao carregar episódios:", error);
+    }
+
+    return { anime, episodes };
   },
 
   head: ({ loaderData }) => ({
     meta: [
       {
-        title: loaderData ? `${loaderData.title} · Yoru` : "Anime · Yoru",
+        title: loaderData
+          ? `${loaderData.anime.title} · Yoru`
+          : "Anime · Yoru",
       },
     ],
   }),
@@ -76,11 +102,13 @@ function AnimeMissing() {
 }
 
 function AnimePage() {
-  const anime = Route.useLoaderData();
+  const { anime, episodes } = Route.useLoaderData();
   const score = scoreLabel(anime.score);
   const numericScore = typeof anime.score === "number" ? anime.score : null;
   const filledStars =
-    numericScore !== null ? Math.max(0, Math.min(5, Math.round(numericScore / 2))) : 0;
+    numericScore !== null
+      ? Math.max(0, Math.min(5, Math.round(numericScore / 2)))
+      : 0;
 
   const railRef = useRef<HTMLDivElement>(null);
   const [activeSlide, setActiveSlide] = useState(1);
@@ -90,42 +118,11 @@ function AnimePage() {
     .join(" ");
 
   const heroImage = anime.banner || anime.cover || "";
-
-  const previewCards: Array<{
-    key: string;
-    label: string;
-    src: string;
-    href?: string;
-  }> = [];
-
-  if (anime.banner) {
-    previewCards.push({
-      key: "banner",
-      label: "Cena principal",
-      src: anime.banner,
-    });
-  }
-
-  if (anime.trailer?.site === "youtube") {
-    previewCards.push({
-      key: "trailer",
-      label: "Trailer",
-      src: `https://i.ytimg.com/vi/${anime.trailer.id}/hqdefault.jpg`,
-      href: "#trailer",
-    });
-  }
-
-  if (anime.cover) {
-    previewCards.push({
-      key: "cover",
-      label: "Poster",
-      src: anime.cover,
-    });
-  }
-
-  const totalSlides = Math.max(1, previewCards.length);
+  const totalSlides = Math.max(1, episodes.length);
 
   const handleStep = (dir: -1 | 1) => {
+    if (episodes.length === 0) return;
+
     const next =
       dir === 1
         ? activeSlide >= totalSlides
@@ -154,13 +151,12 @@ function AnimePage() {
           <div className="absolute inset-0 bg-surface-2" />
         )}
 
-        {/* Gradientes para leitura lateral e base escura */}
         <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-black/25" />
         <div className="absolute inset-0 bg-gradient-to-t from-bg via-black/35 to-black/50" />
 
         <div className="relative mx-auto flex min-h-[34rem] max-w-6xl flex-col justify-end px-4 pt-12 pb-8 sm:min-h-[38rem] lg:min-h-[42rem] lg:pb-12">
           <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-            {/* Coluna esquerda: badge, título, resumo, estrelas, botões */}
+            {/* Coluna esquerda */}
             <div className="max-w-xl space-y-4">
               <p className="text-xs font-semibold tracking-widest text-[#d9f99d] uppercase sm:text-sm">
                 #1 · {formatLabel(anime.format)} · {statusLabel(anime.status)}
@@ -176,7 +172,6 @@ function AnimePage() {
                 </p>
               ) : null}
 
-              {/* Avaliação em estrelas + nota */}
               <div className="flex items-center gap-2 pt-0.5">
                 <div className="flex items-center gap-1 text-[#d9f99d]">
                   {[1, 2, 3, 4, 5].map((n) => (
@@ -192,7 +187,6 @@ function AnimePage() {
                 </span>
               </div>
 
-              {/* Botões principais */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
                   to="/assistir/$id"
@@ -209,60 +203,88 @@ function AnimePage() {
               </div>
             </div>
 
-            {/* Coluna direita / rodapé: faixa de prévias */}
-            {previewCards.length > 0 ? (
-              <div className="min-w-0 space-y-4">
+            {/* Coluna direita: EPISÓDIOS no lugar de trailer e poster */}
+            <div className="min-w-0 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold tracking-widest text-[#d9f99d] uppercase">
+                  Episódios
+                </span>
+                {episodes.length > 0 ? (
+                  <span className="text-xs text-white/75">
+                    {episodes.length} disp.
+                  </span>
+                ) : null}
+              </div>
+
+              {episodes.length > 0 ? (
                 <div
                   ref={railRef}
                   className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  {previewCards.map((card) => {
-                    const content = (
-                      <div className="group relative aspect-video w-56 shrink-0 snap-start overflow-hidden rounded-md border border-white/15 bg-black/60 sm:w-64">
+                  {episodes.map((ep, index) => (
+                    <Link
+                      key={`${ep.id}-${ep.number}`}
+                      to="/assistir/$id"
+                      params={{ id: String(anime.id) }}
+                      onClick={() => setActiveSlide(index + 1)}
+                      className="group relative aspect-video w-56 shrink-0 snap-start overflow-hidden rounded-md border border-white/15 bg-black/70 sm:w-64"
+                    >
+                      {ep.thumbnailUrl || heroImage ? (
                         <img
-                          src={card.src}
-                          alt={card.label}
+                          src={ep.thumbnailUrl || heroImage}
+                          alt={`Episódio ${ep.number}`}
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                        <span className="absolute bottom-2 left-2.5 text-[11px] font-medium text-white/90">
-                          {card.label}
+                      ) : null}
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+
+                      <div className="absolute inset-x-2.5 bottom-2 flex items-end justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="block text-[11px] font-bold text-[#d9f99d]">
+                            EP. {ep.number}
+                          </span>
+                          <span className="block truncate text-xs font-medium text-white">
+                            {ep.title || `Episódio ${ep.number}`}
+                          </span>
+                        </div>
+
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-black/70 text-white ring-1 ring-white/25 transition group-hover:bg-[#d9f99d] group-hover:text-black">
+                          <Play className="size-3.5" fill="currentColor" />
                         </span>
                       </div>
-                    );
-
-                    if (card.href) {
-                      return (
-                        <a key={card.key} href={card.href}>
-                          {content}
-                        </a>
-                      );
-                    }
-
-                    return <div key={card.key}>{content}</div>;
-                  })}
+                    </Link>
+                  ))}
                 </div>
-              </div>
-            ) : null}
+              ) : (
+                <div className="flex h-32 items-center justify-center rounded-md border border-dashed border-white/20 bg-black/55 px-4 text-center">
+                  <p className="text-sm font-medium text-white/80">
+                    Sem episódios ainda
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Barra inferior com setas, linha de progresso e contador 01 */}
+          {/* Barra inferior com setas, linha de progresso e contador */}
           <div className="mt-8 flex items-center gap-4">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => handleStep(-1)}
+                disabled={episodes.length === 0}
                 aria-label="Anterior"
-                className="inline-flex size-10 items-center justify-center rounded-full border border-white/75 text-white transition hover:border-[#d9f99d] hover:text-[#d9f99d]"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-white/75 text-white transition hover:border-[#d9f99d] hover:text-[#d9f99d] disabled:opacity-35"
               >
                 <ArrowLeft className="size-4" />
               </button>
               <button
                 type="button"
                 onClick={() => handleStep(1)}
+                disabled={episodes.length === 0}
                 aria-label="Próximo"
-                className="inline-flex size-10 items-center justify-center rounded-full border border-white/75 text-white transition hover:border-[#d9f99d] hover:text-[#d9f99d]"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-white/75 text-white transition hover:border-[#d9f99d] hover:text-[#d9f99d] disabled:opacity-35"
               >
                 <ArrowRight className="size-4" />
               </button>
@@ -271,12 +293,19 @@ function AnimePage() {
             <div className="h-[2px] flex-1 bg-white/25">
               <div
                 className="h-full bg-[#d9f99d] transition-all duration-300"
-                style={{ width: `${(activeSlide / totalSlides) * 100}%` }}
+                style={{
+                  width:
+                    episodes.length === 0
+                      ? "0%"
+                      : `${(activeSlide / totalSlides) * 100}%`,
+                }}
               />
             </div>
 
             <span className="font-mono text-lg font-bold text-[#d9f99d]">
-              {String(activeSlide).padStart(2, "0")}
+              {episodes.length === 0
+                ? "00"
+                : String(activeSlide).padStart(2, "0")}
             </span>
           </div>
         </div>
