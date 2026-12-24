@@ -1,5 +1,5 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Film, Play, Tv } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play, Star } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ErrorState } from "@/components/media";
@@ -78,136 +78,229 @@ function AnimeMissing() {
 function AnimePage() {
   const anime = Route.useLoaderData();
   const score = scoreLabel(anime.score);
+  const numericScore = typeof anime.score === "number" ? anime.score : null;
+  const filledStars =
+    numericScore !== null ? Math.max(0, Math.min(5, Math.round(numericScore / 2))) : 0;
+
+  const railRef = useRef<HTMLDivElement>(null);
+  const [activeSlide, setActiveSlide] = useState(1);
 
   const when = [seasonLabel(anime.season), anime.year]
     .filter(Boolean)
     .join(" ");
 
-  const studioText = formatStudios(anime.studios);
+  const heroImage = anime.banner || anime.cover || "";
+
+  const previewCards: Array<{
+    key: string;
+    label: string;
+    src: string;
+    href?: string;
+  }> = [];
+
+  if (anime.banner) {
+    previewCards.push({
+      key: "banner",
+      label: "Cena principal",
+      src: anime.banner,
+    });
+  }
+
+  if (anime.trailer?.site === "youtube") {
+    previewCards.push({
+      key: "trailer",
+      label: "Trailer",
+      src: `https://i.ytimg.com/vi/${anime.trailer.id}/hqdefault.jpg`,
+      href: "#trailer",
+    });
+  }
+
+  if (anime.cover) {
+    previewCards.push({
+      key: "cover",
+      label: "Poster",
+      src: anime.cover,
+    });
+  }
+
+  const totalSlides = Math.max(1, previewCards.length);
+
+  const handleStep = (dir: -1 | 1) => {
+    const next =
+      dir === 1
+        ? activeSlide >= totalSlides
+          ? 1
+          : activeSlide + 1
+        : activeSlide <= 1
+          ? totalSlides
+          : activeSlide - 1;
+
+    setActiveSlide(next);
+    railRef.current?.scrollBy({ left: dir * 260, behavior: "smooth" });
+  };
 
   return (
-    <div className="pb-14">
-      {/* Hero Banner */}
-      <section className="relative h-72 overflow-hidden sm:h-96 lg:h-[28rem]">
-        {anime.banner ? (
+    <div className="pb-16">
+      {/* HERO ESTILO WATCH.TO */}
+      <section className="relative min-h-[34rem] w-full overflow-hidden bg-bg sm:min-h-[38rem] lg:min-h-[42rem]">
+        {heroImage ? (
           <img
-            src={anime.banner}
-            alt=""
+            src={heroImage}
+            alt={anime.title}
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover object-center scale-[1.02]"
-          />
-        ) : anime.cover ? (
-          <img
-            src={anime.cover}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover object-center blur-md scale-110 opacity-50"
+            className="absolute inset-0 h-full w-full object-cover object-center"
           />
         ) : (
-          <div className="h-full w-full bg-surface-2" />
+          <div className="absolute inset-0 bg-surface-2" />
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/75 to-bg/25" />
-        <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/45 to-transparent" />
-      </section>
+        {/* Gradientes para leitura lateral e base escura */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-black/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-bg via-black/35 to-black/50" />
 
-      <div className="mx-auto -mt-32 max-w-6xl px-4 sm:-mt-40">
-        {/* Cabeçalho principal + faixa de previews no estilo WATCH.to */}
-        <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:items-end">
-          <div className="flex justify-center md:justify-start">
-            {anime.cover ? (
-              <img
-                src={anime.cover}
-                alt={anime.title}
-                referrerPolicy="no-referrer"
-                className="poster-ratio w-44 rounded-2xl object-cover shadow-2xl ring-1 ring-white/15 md:w-full"
-              />
-            ) : (
-              <div className="poster-ratio w-44 rounded-2xl bg-surface-2 ring-1 ring-white/10 md:w-full" />
-            )}
-          </div>
+        <div className="relative mx-auto flex min-h-[34rem] max-w-6xl flex-col justify-end px-4 pt-12 pb-8 sm:min-h-[38rem] lg:min-h-[42rem] lg:pb-12">
+          <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+            {/* Coluna esquerda: badge, título, resumo, estrelas, botões */}
+            <div className="max-w-xl space-y-4">
+              <p className="text-xs font-semibold tracking-widest text-[#d9f99d] uppercase sm:text-sm">
+                #1 · {formatLabel(anime.format)} · {statusLabel(anime.status)}
+              </p>
 
-          <div className="min-w-0 space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold tracking-wider text-accent uppercase ring-1 ring-accent/30">
-                {anime.format === "MOVIE" ? (
-                  <Film className="size-3.5" />
-                ) : (
-                  <Tv className="size-3.5" />
-                )}
-                {formatLabel(anime.format)}
-              </span>
-
-              <span className="rounded-full bg-surface/80 px-3 py-1 text-xs font-medium text-muted ring-1 ring-white/10">
-                {statusLabel(anime.status)}
-              </span>
-            </div>
-
-            <div>
-              <h1 className="font-display text-4xl leading-none tracking-tight sm:text-5xl lg:text-6xl">
+              <h1 className="font-display text-4xl leading-[0.98] tracking-wide text-white uppercase sm:text-6xl lg:text-7xl">
                 {anime.title}
               </h1>
 
-              {anime.romaji && anime.romaji !== anime.title ? (
-                <p className="mt-1.5 text-sm text-muted">{anime.romaji}</p>
+              {anime.synopsis ? (
+                <p className="line-clamp-3 text-sm leading-relaxed text-white/85 sm:text-base">
+                  {anime.synopsis}
+                </p>
               ) : null}
 
-              {anime.native ? (
-                <p className="text-xs text-muted/80">{anime.native}</p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-4xl leading-none text-white sm:text-5xl">
-                  {score ?? "—"}
-                </span>
-                <span className="text-xs text-muted">
-                  {score ? "/ 10" : "sem nota"}
+              {/* Avaliação em estrelas + nota */}
+              <div className="flex items-center gap-2 pt-0.5">
+                <div className="flex items-center gap-1 text-[#d9f99d]">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      className="size-4"
+                      fill={n <= filledStars ? "currentColor" : "none"}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs font-medium text-white/80">
+                  {score ? `${score} / 10` : "Sem nota"}
                 </span>
               </div>
 
-              {anime.nextEpisode ? (
-                <div className="rounded-xl bg-surface/75 px-3.5 py-2 text-xs text-muted ring-1 ring-white/10">
-                  <span className="text-white/90 font-medium">
-                    Ep. {anime.nextEpisode.episode}
-                  </span>{" "}
-                  · {formatAir(anime.nextEpisode.at)}
+              {/* Botões principais */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  to="/assistir/$id"
+                  params={{ id: String(anime.id) }}
+                  className="inline-flex h-12 items-center gap-2.5 rounded-lg bg-[#d9f99d] px-6 text-sm font-semibold text-black transition hover:brightness-95"
+                >
+                  <Play className="size-4" fill="currentColor" />
+                  Assistir agora
+                </Link>
+
+                <div className="[&_a]:rounded-lg [&_button]:rounded-lg [&_button]:border [&_button]:border-[#d9f99d]/80 [&_button]:bg-black/45 [&_button]:text-white">
+                  <WatchControls anime={anime} />
                 </div>
-              ) : null}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to="/assistir/$id"
-                params={{ id: String(anime.id) }}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-6 text-sm font-semibold text-accent-fg shadow-lg transition hover:opacity-90"
+            {/* Coluna direita / rodapé: faixa de prévias */}
+            {previewCards.length > 0 ? (
+              <div className="min-w-0 space-y-4">
+                <div
+                  ref={railRef}
+                  className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {previewCards.map((card) => {
+                    const content = (
+                      <div className="group relative aspect-video w-56 shrink-0 snap-start overflow-hidden rounded-md border border-white/15 bg-black/60 sm:w-64">
+                        <img
+                          src={card.src}
+                          alt={card.label}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                        <span className="absolute bottom-2 left-2.5 text-[11px] font-medium text-white/90">
+                          {card.label}
+                        </span>
+                      </div>
+                    );
+
+                    if (card.href) {
+                      return (
+                        <a key={card.key} href={card.href}>
+                          {content}
+                        </a>
+                      );
+                    }
+
+                    return <div key={card.key}>{content}</div>;
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Barra inferior com setas, linha de progresso e contador 01 */}
+          <div className="mt-8 flex items-center gap-4">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleStep(-1)}
+                aria-label="Anterior"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-white/75 text-white transition hover:border-[#d9f99d] hover:text-[#d9f99d]"
               >
-                <Play className="size-4" fill="currentColor" />
-                Assistir agora
-              </Link>
-
-              <WatchControls anime={anime} />
+                <ArrowLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStep(1)}
+                aria-label="Próximo"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-white/75 text-white transition hover:border-[#d9f99d] hover:text-[#d9f99d]"
+              >
+                <ArrowRight className="size-4" />
+              </button>
             </div>
+
+            <div className="h-[2px] flex-1 bg-white/25">
+              <div
+                className="h-full bg-[#d9f99d] transition-all duration-300"
+                style={{ width: `${(activeSlide / totalSlides) * 100}%` }}
+              />
+            </div>
+
+            <span className="font-mono text-lg font-bold text-[#d9f99d]">
+              {String(activeSlide).padStart(2, "0")}
+            </span>
           </div>
         </div>
+      </section>
 
-        {/* Faixa horizontal de previews / atalhos (inspirada no carrossel inferior) */}
-        <PreviewStrip anime={anime} />
-
-        {/* Corpo principal + sidebar fixa no desktop */}
-        <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+      {/* DETALHES ABAIXO DO HERO */}
+      <div className="mx-auto mt-10 max-w-6xl px-4">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="space-y-8">
-            <section className="rounded-2xl bg-surface/40 p-5 ring-1 ring-white/10 sm:p-6">
-              <h2 className="font-display text-3xl">Sinopse</h2>
+            <section>
+              <h2 className="font-display text-3xl">Sinopse completa</h2>
               <Synopsis text={anime.synopsis} />
+              {anime.romaji && anime.romaji !== anime.title ? (
+                <p className="mt-3 text-xs text-muted">
+                  Título romaji: {anime.romaji}
+                  {anime.native ? ` · ${anime.native}` : ""}
+                </p>
+              ) : null}
             </section>
 
             {anime.trailer?.site === "youtube" ? (
-              <section id="trailer" className="space-y-3">
+              <section id="trailer">
                 <h2 className="font-display text-3xl">Trailer</h2>
-
-                <div className="aspect-video overflow-hidden rounded-2xl bg-surface ring-1 ring-white/10">
+                <div className="mt-3 aspect-video overflow-hidden rounded-xl bg-surface">
                   <iframe
                     className="h-full w-full"
                     src={`https://www.youtube-nocookie.com/embed/${anime.trailer.id}`}
@@ -220,7 +313,7 @@ function AnimePage() {
             ) : null}
 
             {anime.characters.length > 0 ? (
-              <section className="rounded-2xl bg-surface/40 p-5 ring-1 ring-white/10 sm:p-6">
+              <section>
                 <h2 className="font-display text-3xl">Personagens</h2>
                 <p className="mt-2 text-sm text-muted">
                   Informações de personagens não retornadas nesta consulta.
@@ -229,8 +322,15 @@ function AnimePage() {
             ) : null}
           </div>
 
-          <aside className="space-y-4 rounded-2xl bg-surface/40 p-4 ring-1 ring-white/10 lg:sticky lg:top-20">
-            <dl className="grid grid-cols-2 gap-2.5">
+          <aside className="space-y-4">
+            {anime.nextEpisode ? (
+              <div className="rounded-xl bg-surface px-4 py-3 text-sm">
+                Próximo episódio {anime.nextEpisode.episode} ·{" "}
+                {formatAir(anime.nextEpisode.at)}
+              </div>
+            ) : null}
+
+            <dl className="grid grid-cols-2 gap-3">
               <Fact
                 label="Episódios"
                 value={anime.episodes ? String(anime.episodes) : "—"}
@@ -241,12 +341,15 @@ function AnimePage() {
               />
               <Fact label="Temporada" value={when || "—"} />
               <Fact label="Fonte" value={sourceLabel(anime.source)} />
+              <Fact
+                label="Estúdio"
+                value={anime.studios.join(", ") || "—"}
+              />
               <Fact label="Formato" value={formatLabel(anime.format)} />
-              <Fact label="Estúdio" value={studioText} />
             </dl>
 
             {anime.genres.length > 0 ? (
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2">
                 {anime.genres.map((genre) => (
                   <Link
                     key={genre}
@@ -259,7 +362,7 @@ function AnimePage() {
                       sort: "TRENDING_DESC",
                       genre,
                     }}
-                    className="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-xs font-medium ring-1 ring-white/10 transition hover:ring-accent/50"
+                    className="inline-flex h-9 items-center rounded-full bg-surface px-3 text-xs"
                   >
                     {genreLabel(genre)}
                   </Link>
@@ -273,17 +376,18 @@ function AnimePage() {
               </p>
             ) : null}
 
-            <div className="flex items-center justify-between border-t border-white/10 pt-3 text-xs text-muted">
-              <span>via anime-sdk</span>
-              <a
-                href={`https://anilist.co/anime/${anime.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="underline hover:text-white"
-              >
-                AniList
-              </a>
-            </div>
+            <p className="text-xs text-muted">
+              Informações fornecidas pelo anime-sdk.
+            </p>
+
+            <a
+              href={`https://anilist.co/anime/${anime.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex text-sm text-muted underline"
+            >
+              Abrir no AniList
+            </a>
           </aside>
         </div>
       </div>
@@ -291,127 +395,11 @@ function AnimePage() {
   );
 }
 
-function PreviewStrip({
-  anime,
-}: {
-  anime: ReturnType<typeof Route.useLoaderData>;
-}) {
-  const railRef = useRef<HTMLDivElement>(null);
-
-  const items: Array<{
-    key: string;
-    label: string;
-    image?: string | null;
-    href?: string;
-  }> = [];
-
-  if (anime.banner) {
-    items.push({
-      key: "banner",
-      label: "Banner",
-      image: anime.banner,
-    });
-  }
-
-  if (anime.trailer?.site === "youtube") {
-    items.push({
-      key: "trailer",
-      label: "Trailer",
-      image: `https://i.ytimg.com/vi/${anime.trailer.id}/hqdefault.jpg`,
-      href: "#trailer",
-    });
-  }
-
-  if (anime.cover) {
-    items.push({
-      key: "cover",
-      label: "Poster",
-      image: anime.cover,
-    });
-  }
-
-  if (items.length === 0) return null;
-
-  const scrollBy = (dir: -1 | 1) => {
-    railRef.current?.scrollBy({ left: dir * 280, behavior: "smooth" });
-  };
-
-  return (
-    <div className="mt-8 space-y-2.5">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium tracking-wider text-muted uppercase">
-          Prévia
-        </span>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => scrollBy(-1)}
-            aria-label="Anterior"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-surface ring-1 ring-white/15 transition hover:bg-surface-2"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollBy(1)}
-            aria-label="Próximo"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-surface ring-1 ring-white/15 transition hover:bg-surface-2"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-          <span className="ml-1 font-mono text-xs text-accent">01</span>
-        </div>
-      </div>
-
-      <div
-        ref={railRef}
-        className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"
-      >
-        {items.map((item) => {
-          const card = (
-            <div className="group relative aspect-video w-64 shrink-0 snap-start overflow-hidden rounded-xl bg-surface ring-1 ring-white/10 sm:w-72">
-              {item.image ? (
-                <img
-                  src={item.image}
-                  alt={item.label}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                />
-              ) : null}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-              <span className="absolute bottom-2.5 left-3 text-xs font-medium text-white">
-                {item.label}
-              </span>
-            </div>
-          );
-
-          if (item.href) {
-            return (
-              <a key={item.key} href={item.href}>
-                {card}
-              </a>
-            );
-          }
-
-          return <div key={item.key}>{card}</div>;
-        })}
-      </div>
-    </div>
-  );
-}
-
-function formatStudios(studios: string[]) {
-  if (studios.length === 0) return "—";
-  if (studios.length <= 2) return studios.join(", ");
-  return `${studios.slice(0, 2).join(", ")} +${studios.length - 2}`;
-}
-
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-surface/80 px-3 py-2.5 ring-1 ring-white/5">
-      <dt className="text-[11px] text-muted">{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium leading-snug">{value}</dd>
+    <div className="rounded-xl bg-surface px-3 py-2">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-sm">{value}</dd>
     </div>
   );
 }
@@ -420,9 +408,7 @@ function Synopsis({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
 
   if (!text) {
-    return (
-      <p className="mt-3 text-sm text-muted">Sem sinopse cadastrada.</p>
-    );
+    return <p className="mt-3 text-sm text-muted">Sem sinopse cadastrada.</p>;
   }
 
   const long = text.length > 460;
@@ -436,7 +422,7 @@ function Synopsis({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="mt-2 text-sm font-medium text-accent"
+          className="mt-2 text-sm text-accent"
         >
           {open ? "Recolher" : "Ler mais"}
         </button>
