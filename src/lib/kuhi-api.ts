@@ -16,6 +16,33 @@ const KUHI_API_URL = (
   process.env.KUHI_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
+type KuhiRelatedAnime = {
+  id: number;
+  title?: {
+    romaji?: string | null;
+    english?: string | null;
+    native?: string | null;
+  };
+  coverImage?: {
+    large?: string | null;
+    extraLarge?: string | null;
+  };
+  bannerImage?: string | null;
+  meanScore?: number | null;
+  averageScore?: number | null;
+  episodes?: number | null;
+  duration?: number | null;
+  format?: string | null;
+  status?: string | null;
+  season?: string | null;
+  seasonYear?: number | null;
+  genres?: string[];
+  isAdult?: boolean;
+  popularity?: number | null;
+  favourites?: number | null;
+  source?: string | null;
+};
+
 export type KuhiAnime = {
   id: number;
   idMal?: number | null;
@@ -44,48 +71,42 @@ export type KuhiAnime = {
   tags?: { name: string; rank?: number }[];
   source?: string | null;
   isAdult?: boolean;
-
+  studios?: {
+    nodes?: { id?: number; name: string }[];
+  };
+  nextAiringEpisode?: {
+    episode: number;
+    airingAt: number;
+  } | null;
+  trailer?: {
+    id?: string;
+    site?: string;
+  } | null;
   characters?: {
     edges?: {
       role?: string | null;
       node?: {
         id: number;
-        name?: { full?: string | null };
-        image?: { large?: string | null };
+        name?: { full?: string | null } | null;
+        image?: { large?: string | null } | null;
       } | null;
       voiceActors?: {
-        name?: { full?: string | null };
-        image?: { large?: string | null };
-      }[] | null;
+        name?: { full?: string | null } | null;
+        image?: { large?: string | null } | null;
+      }[];
     }[];
   };
-
   relations?: {
     edges?: {
       relationType?: string | null;
-      node?: KuhiAnime | null;
+      node?: KuhiRelatedAnime | null;
     }[];
   };
-
   recommendations?: {
     nodes?: {
-      mediaRecommendation?: KuhiAnime | null;
+      mediaRecommendation?: KuhiRelatedAnime | null;
     }[];
   };
-
-  studios?: {
-    nodes?: { id?: number; name: string }[];
-  };
-
-  nextAiringEpisode?: {
-    episode: number;
-    airingAt: number;
-  } | null;
-
-  trailer?: {
-    id?: string;
-    site?: string;
-  } | null;
 };
 
 export type ScheduleDay = {
