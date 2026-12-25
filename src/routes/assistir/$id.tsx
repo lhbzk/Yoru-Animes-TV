@@ -117,7 +117,9 @@ function WatchPage() {
     content.episodes[0]?.number ?? 1,
   );
 
-  const [audioType, setAudioType] = useState<"sub" | "dub">("sub");
+  // Começa dublado; o efeito abaixo troca para legendado
+  // automaticamente quando o episódio não possui dublagem.
+  const [audioType, setAudioType] = useState<"sub" | "dub">("dub");
   const [streams, setStreams] = useState<YoruStream[]>([]);
   const [resolving, setResolving] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -150,14 +152,15 @@ function WatchPage() {
 
     setSelectedEpisode(nextEpisode.number);
 
-    if (!nextEpisode.availableLanguages.includes(audioType)) {
-      setAudioType(
-        nextEpisode.availableLanguages.includes("sub") ? "sub" : "dub",
-      );
-    }
+    // Ao avançar, escolhe dublado primeiro.
+    setAudioType(
+      nextEpisode.availableLanguages.includes("dub")
+        ? "dub"
+        : "sub",
+    );
 
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [nextEpisode, audioType]);
+  }, [nextEpisode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -427,4 +430,3 @@ function WatchPage() {
     </main>
   );
 }
- 
