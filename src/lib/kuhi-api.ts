@@ -44,6 +44,33 @@ export type KuhiAnime = {
   tags?: { name: string; rank?: number }[];
   source?: string | null;
   isAdult?: boolean;
+  characters?: {
+    edges?: {
+      role?: string | null;
+      node?: {
+        id: number;
+        name?: { full?: string | null };
+        image?: { large?: string | null };
+      } | null;
+      voiceActors?: {
+        name?: { full?: string | null };
+        image?: { large?: string | null };
+      }[] | null;
+    }[];
+  };
+
+  relations?: {
+    edges?: {
+      relationType?: string | null;
+      node?: KuhiAnime | null;
+    }[];
+  };
+
+  recommendations?: {
+    nodes?: {
+      mediaRecommendation?: KuhiAnime | null;
+    }[];
+  };
   studios?: {
     nodes?: { id?: number; name: string }[];
   };
