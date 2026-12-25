@@ -1,3 +1,4 @@
+
 import { createServerFn } from "@tanstack/react-start";
 
 import {
@@ -279,7 +280,7 @@ export const getYoruAnimeStream = createServerFn({
       throw new Error("Número de episódio inválido.");
     }
 
-    const language =
+    const language: "sub" | "dub" =
       value?.language === "dub" ? "dub" : "sub";
 
     return { id, episode, language };
