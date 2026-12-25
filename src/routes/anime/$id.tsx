@@ -1,3 +1,4 @@
+
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Play, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import {
 import {
   getYoruAnimeEpisodes,
   getYoruAnimeInfo,
+  getYoruAnimeStream,
 } from "@/lib/anime-sdk-server";
 
 type Episode = {
@@ -99,7 +101,11 @@ function AnimePage() {
 
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [episodesLoading, setEpisodesLoading] = useState(true);
+  const [extractStatus, setExtractStatus] = useState(
+    "Verificando reprodução...",
+  );
 
+  // Consulta o catálogo de episódios.
   useEffect(() => {
     let active = true;
 
@@ -120,6 +126,53 @@ function AnimePage() {
           setEpisodesLoading(false);
         }
       });
+
+    return () => {
+      active = false;
+    };
+  }, [anime.id]);
+
+  // Em paralelo, verifica se o primeiro episódio possui uma fonte.
+  useEffect(() => {
+    let active = true;
+
+    async function checkFirstEpisode() {
+      setExtractStatus("Verificando reprodução...");
+
+      try {
+        await getYoruAnimeStream({
+          data: {
+            id: anime.id,
+            episode: 1,
+            language: "dub",
+          },
+        });
+
+        if (active) {
+          setExtractStatus("Fonte do episódio 1 encontrada");
+        }
+      } catch {
+        try {
+          await getYoruAnimeStream({
+            data: {
+              id: anime.id,
+              episode: 1,
+              language: "sub",
+            },
+          });
+
+          if (active) {
+            setExtractStatus("Fonte do episódio 1 encontrada");
+          }
+        } catch {
+          if (active) {
+            setExtractStatus("Fonte ainda indisponível");
+          }
+        }
+      }
+    }
+
+    void checkFirstEpisode();
 
     return () => {
       active = false;
@@ -217,6 +270,7 @@ function AnimePage() {
                 <Link
                   to="/assistir/$id"
                   params={{ id: String(anime.id) }}
+                  search={{ episode: 1 }}
                   className="inline-flex h-12 items-center gap-2.5 rounded-lg bg-[#d9f99d] px-6 text-sm font-semibold text-black transition hover:brightness-95"
                 >
                   <Play className="size-4" fill="currentColor" />
@@ -227,6 +281,10 @@ function AnimePage() {
                   <WatchControls anime={anime} />
                 </div>
               </div>
+
+              <p className="text-xs text-white/65">
+                {extractStatus}
+              </p>
             </div>
 
             <div className="min-w-0 space-y-3">
@@ -252,6 +310,7 @@ function AnimePage() {
                       key={`${ep.id}-${ep.number}`}
                       to="/assistir/$id"
                       params={{ id: String(anime.id) }}
+                      search={{ episode: ep.number }}
                       onClick={() => setActiveSlide(index + 1)}
                       className="group relative aspect-video w-56 shrink-0 snap-start overflow-hidden rounded-md border border-white/15 bg-black/70 sm:w-64"
                     >
