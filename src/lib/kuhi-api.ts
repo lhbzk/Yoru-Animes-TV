@@ -44,6 +44,7 @@ export type KuhiAnime = {
   tags?: { name: string; rank?: number }[];
   source?: string | null;
   isAdult?: boolean;
+
   characters?: {
     edges?: {
       role?: string | null;
@@ -71,13 +72,16 @@ export type KuhiAnime = {
       mediaRecommendation?: KuhiAnime | null;
     }[];
   };
+
   studios?: {
     nodes?: { id?: number; name: string }[];
   };
+
   nextAiringEpisode?: {
     episode: number;
     airingAt: number;
   } | null;
+
   trailer?: {
     id?: string;
     site?: string;
@@ -99,6 +103,7 @@ export type ScheduleDay = {
     time: string;
   }[];
 };
+
 export type KuhiEpisode = {
   id: string;
   number: number;
@@ -579,7 +584,6 @@ export const getSchedule = createServerFn({ method: "GET" })
       buckets.set(day.key, []);
     }
 
-    // O Kuhi só retorna episódios que ainda não estrearam.
     if (data.week >= 0) {
       for (let page = 1; page <= 20; page += 1) {
         const response = await kuhiGet<KuhiScheduleResponse>(
@@ -649,7 +653,7 @@ export const getSchedule = createServerFn({ method: "GET" })
 
         if (
           !response.hasNextPage ||
-          (lastAiring !== undefined && lastAiring >= window.end)
+          (lastAiring != null && lastAiring >= window.end)
         ) {
           break;
         }
