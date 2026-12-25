@@ -210,7 +210,8 @@ export const getYoruAnimeEpisodes = createServerFn({
     for (const providerName of providerNames) {
       const provider = providers[providerName];
 
-      for (const language of ["sub", "dub"] as const) {
+      // Prioriza a identificação dos episódios dublados.
+      for (const language of ["dub", "sub"] as const) {
         const episodes = provider?.episodes?.[language] ?? [];
 
         for (const episode of episodes) {
@@ -281,7 +282,7 @@ export const getYoruAnimeStream = createServerFn({
     }
 
     const language: "sub" | "dub" =
-      value?.language === "dub" ? "dub" : "sub";
+      value?.language === "sub" ? "sub" : "dub";
 
     return { id, episode, language };
   })
