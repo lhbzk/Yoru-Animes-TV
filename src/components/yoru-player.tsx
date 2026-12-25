@@ -651,7 +651,7 @@ export function YoruPlayer({
         {source && showNext && source.outro && (
           <button
             type="button"
-            onClick={() => skipSegment(source.outro)}
+            onClick={() => skipSegment(source.outro!)}
             className="absolute bottom-24 right-4 z-20 flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black shadow-xl"
           >
             <SkipForward className="size-4" />
@@ -664,7 +664,7 @@ export function YoruPlayer({
           currentTime < source.intro.end && (
             <button
               type="button"
-              onClick={() => skipSegment(source.intro)}
+              onClick={() => skipSegment(source.intro!)}
               className="absolute bottom-24 right-4 z-20 flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black shadow-xl"
             >
               <SkipForward className="size-4" />
