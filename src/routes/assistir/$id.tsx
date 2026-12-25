@@ -52,23 +52,8 @@ export const Route = createFileRoute("/assistir/$id")({
       throw notFound();
     }
 
-    let content: {
-      available: boolean;
-      providerId: string | null;
-      episodes: Episode[];
-    } = {
-      available: false,
-      providerId: null,
-      episodes: [],
-    };
-
-    try {
-      content = await getYoruAnimeEpisodes({ data: { id } });
-    } catch (error) {
-      console.error("[Yoru] Erro ao carregar episódios:", error);
-    }
-
-    return { anime, content };
+    // Não esperar a lista de episódios para abrir o player.
+    return { anime };
   },
 
   head: ({ loaderData }) => ({
@@ -111,39 +96,96 @@ export const Route = createFileRoute("/assistir/$id")({
 });
 
 function WatchPage() {
-  const { anime, content } = Route.useLoaderData();
+  const { anime } = Route.useLoaderData();
 
-  const [selectedEpisode, setSelectedEpisode] = useState(
-    content.episodes[0]?.number ?? 1,
-  );
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [episodesLoading, setEpisodesLoading] = useState(true);
+  const [episodesError, setEpisodesError] = useState(false);
+  const [providerId, setProviderId] = useState<string | null>(null);
 
-  // Começa dublado; o efeito abaixo troca para legendado
-  // automaticamente quando o episódio não possui dublagem.
+  const [selectedEpisode, setSelectedEpisode] = useState(1);
+
+  // Começa dublado e troca automaticamente se não estiver disponível.
   const [audioType, setAudioType] = useState<"sub" | "dub">("dub");
+
   const [streams, setStreams] = useState<YoruStream[]>([]);
   const [resolving, setResolving] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
 
-  const episode = content.episodes.find(
+  // Busca os episódios sem bloquear a abertura do player.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadEpisodes() {
+      setEpisodesLoading(true);
+      setEpisodesError(false);
+
+      try {
+        const result = await getYoruAnimeEpisodes({
+          data: { id: anime.id },
+        });
+
+        if (cancelled) return;
+
+        const loadedEpisodes = result.episodes ?? [];
+
+        setEpisodes(loadedEpisodes);
+        setProviderId(result.providerId ?? null);
+
+        if (
+          loadedEpisodes.length > 0 &&
+          !loadedEpisodes.some(
+            (item) => item.number === selectedEpisode,
+          )
+        ) {
+          setSelectedEpisode(loadedEpisodes[0].number);
+        }
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error(
+          "[Yoru] Erro ao carregar episódios:",
+          error,
+        );
+
+        setEpisodesError(true);
+      } finally {
+        if (!cancelled) {
+          setEpisodesLoading(false);
+        }
+      }
+    }
+
+    void loadEpisodes();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [anime.id]);
+
+  const episode = episodes.find(
     (item) => item.number === selectedEpisode,
   );
 
-  const currentIndex = content.episodes.findIndex(
+  const currentIndex = episodes.findIndex(
     (item) => item.number === selectedEpisode,
   );
 
   const nextEpisode =
     currentIndex >= 0
-      ? content.episodes[currentIndex + 1] ?? null
+      ? episodes[currentIndex + 1] ?? null
       : null;
 
   const previousEpisode =
     currentIndex > 0
-      ? content.episodes[currentIndex - 1] ?? null
+      ? episodes[currentIndex - 1] ?? null
       : null;
 
-  const hasSub = episode?.availableLanguages.includes("sub") ?? false;
-  const hasDub = episode?.availableLanguages.includes("dub") ?? false;
+  const hasSub =
+    episode?.availableLanguages.includes("sub") ?? false;
+
+  const hasDub =
+    episode?.availableLanguages.includes("dub") ?? false;
 
   const progressKey = `yoru-progress-${anime.id}-${selectedEpisode}-${audioType}`;
 
@@ -152,28 +194,25 @@ function WatchPage() {
 
     setSelectedEpisode(nextEpisode.number);
 
-    // Ao avançar, escolhe dublado primeiro.
     setAudioType(
       nextEpisode.availableLanguages.includes("dub")
         ? "dub"
         : "sub",
     );
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   }, [nextEpisode]);
 
+  // Resolve o vídeo independentemente do carregamento da lista.
   useEffect(() => {
     let cancelled = false;
 
     async function resolveEpisode() {
       setStreams([]);
       setStreamError(null);
-
-      if (!episode) {
-        setResolving(false);
-        return;
-      }
-
       setResolving(true);
 
       try {
@@ -188,7 +227,9 @@ function WatchPage() {
         if (cancelled) return;
 
         const validStreams = (result.streams ?? []).filter(
-          (item) => item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl),
+          (item) =>
+            item.sourceUrl &&
+            /^https?:\/\//i.test(item.sourceUrl),
         );
 
         if (validStreams.length === 0) {
@@ -203,7 +244,10 @@ function WatchPage() {
       } catch (error) {
         if (cancelled) return;
 
-        console.error("[Yoru] Erro ao resolver vídeo:", error);
+        console.error(
+          "[Yoru] Erro ao resolver vídeo:",
+          error,
+        );
 
         setStreamError(
           error instanceof Error
@@ -211,7 +255,9 @@ function WatchPage() {
             : "Não foi possível carregar este episódio.",
         );
       } finally {
-        if (!cancelled) setResolving(false);
+        if (!cancelled) {
+          setResolving(false);
+        }
       }
     }
 
@@ -222,6 +268,7 @@ function WatchPage() {
     };
   }, [anime.id, selectedEpisode, audioType, episode]);
 
+  // Ajusta o idioma quando os dados do episódio chegam.
   useEffect(() => {
     if (audioType === "dub" && !hasDub && hasSub) {
       setAudioType("sub");
@@ -230,9 +277,7 @@ function WatchPage() {
     }
   }, [selectedEpisode, hasSub, hasDub, audioType]);
 
-  const episodeLabel = episode
-    ? `Episódio ${episode.number}`
-    : "Nenhum episódio selecionado";
+  const episodeLabel = `Episódio ${selectedEpisode}`;
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-12 pt-6">
@@ -254,6 +299,7 @@ function WatchPage() {
           <p className="text-[10px] font-semibold tracking-[0.2em] text-accent uppercase">
             Yoru Player
           </p>
+
           <h1 className="truncate font-display text-2xl sm:text-3xl">
             {anime.title}
           </h1>
@@ -285,17 +331,25 @@ function WatchPage() {
                   ? "Procurando fontes de reprodução..."
                   : streams.length > 0
                     ? `${streams.length} fonte(s) encontrada(s) · ${audioType === "sub" ? "Legendado" : "Dublado"}`
-                    : streamError || "Selecione um episódio disponível."}
+                    : streamError ||
+                      (episodesLoading
+                        ? "Carregando informações dos episódios..."
+                        : "Selecione um episódio disponível.")}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">Áudio</span>
+              <span className="text-xs text-muted">
+                Áudio
+              </span>
+
               <select
                 aria-label="Idioma do áudio"
                 value={audioType}
                 onChange={(event) =>
-                  setAudioType(event.currentTarget.value as "sub" | "dub")
+                  setAudioType(
+                    event.currentTarget.value as "sub" | "dub",
+                  )
                 }
                 disabled={resolving || (!hasSub && !hasDub)}
                 className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg outline-none"
@@ -303,6 +357,7 @@ function WatchPage() {
                 <option value="sub" disabled={!hasSub}>
                   Legendado
                 </option>
+
                 <option value="dub" disabled={!hasDub}>
                   Dublado
                 </option>
@@ -313,7 +368,10 @@ function WatchPage() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={() => previousEpisode && setSelectedEpisode(previousEpisode.number)}
+              onClick={() =>
+                previousEpisode &&
+                setSelectedEpisode(previousEpisode.number)
+              }
               disabled={!previousEpisode}
               className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted transition hover:border-accent hover:text-fg disabled:opacity-30"
             >
@@ -332,9 +390,9 @@ function WatchPage() {
             </button>
           </div>
 
-          {content.providerId && (
+          {providerId && (
             <p className="mt-3 text-xs text-muted">
-              Catálogo: {content.providerId}
+              Catálogo: {providerId}
             </p>
           )}
         </section>
@@ -344,21 +402,25 @@ function WatchPage() {
             <p className="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
               Episódios
             </p>
+
             <span className="text-xs text-muted">
-              {content.episodes.length}
+              {episodesLoading ? "..." : episodes.length}
             </span>
           </div>
 
-          {content.episodes.length > 0 ? (
+          {episodes.length > 0 ? (
             <div className="mt-4 max-h-[28rem] space-y-2 overflow-y-auto pr-1">
-              {content.episodes.map((item) => {
-                const active = item.number === selectedEpisode;
+              {episodes.map((item) => {
+                const active =
+                  item.number === selectedEpisode;
 
                 return (
                   <button
                     key={`${item.id}-${item.number}`}
                     type="button"
-                    onClick={() => setSelectedEpisode(item.number)}
+                    onClick={() =>
+                      setSelectedEpisode(item.number)
+                    }
                     className={`flex w-full items-center gap-3 rounded-xl border p-2 text-left transition ${
                       active
                         ? "border-accent bg-accent/10"
@@ -376,7 +438,10 @@ function WatchPage() {
                     ) : (
                       <span className="grid h-14 w-20 shrink-0 place-items-center rounded-lg bg-surface-2 text-accent">
                         {active ? (
-                          <Play className="size-5" fill="currentColor" />
+                          <Play
+                            className="size-5"
+                            fill="currentColor"
+                          />
                         ) : (
                           <span className="text-sm font-semibold">
                             {item.number}
@@ -403,11 +468,15 @@ function WatchPage() {
                       )}
 
                       <span className="mt-1 block text-[10px] text-muted">
-                        {item.availableLanguages.includes("sub") && "Legendado"}
+                        {item.availableLanguages.includes("sub") &&
+                          "Legendado"}
+
                         {item.availableLanguages.includes("sub") &&
                           item.availableLanguages.includes("dub") &&
                           " · "}
-                        {item.availableLanguages.includes("dub") && "Dublado"}
+
+                        {item.availableLanguages.includes("dub") &&
+                          "Dublado"}
                       </span>
                     </span>
                   </button>
@@ -417,11 +486,21 @@ function WatchPage() {
           ) : (
             <div className="mt-4 rounded-xl border border-dashed border-line px-4 py-8 text-center">
               <Clapperboard className="mx-auto size-7 text-muted" />
+
               <p className="mt-3 text-sm font-medium">
-                Nenhum episódio disponível
+                {episodesLoading
+                  ? "Carregando episódios..."
+                  : episodesError
+                    ? "Não foi possível carregar"
+                    : "Nenhum episódio disponível"}
               </p>
+
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                A Kuhi não retornou episódios para este anime.
+                {episodesLoading
+                  ? "Estamos consultando o catálogo."
+                  : episodesError
+                    ? "O catálogo não respondeu. O player ainda pode tentar reproduzir o episódio."
+                    : "A Kuhi não retornou episódios para este anime."}
               </p>
             </div>
           )}
