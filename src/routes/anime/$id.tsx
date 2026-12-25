@@ -1,6 +1,6 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Play, Star } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ErrorState } from "@/components/media";
 import { WatchControls } from "@/components/watch-controls";
@@ -44,16 +44,7 @@ export const Route = createFileRoute("/anime/$id")({
       throw notFound();
     }
 
-    let episodes: Episode[] = [];
-
-    try {
-      const content = await getYoruAnimeEpisodes({ data: { id } });
-      episodes = content.episodes ?? [];
-    } catch (error) {
-      console.error("[Yoru] Erro ao carregar episódios:", error);
-    }
-
-    return { anime, episodes };
+    return { anime };
   },
 
   head: ({ loaderData }) => ({
@@ -85,7 +76,9 @@ export const Route = createFileRoute("/anime/$id")({
 function AnimeMissing() {
   return (
     <div className="mx-auto max-w-lg px-4 py-20 text-center">
-      <h1 className="font-display text-4xl">Esse anime não está no catálogo</h1>
+      <h1 className="font-display text-4xl">
+        Esse anime não está no catálogo
+      </h1>
 
       <p className="mt-2 text-sm text-muted">
         O título não existe ou não entra na seleção do Yoru.
@@ -102,9 +95,40 @@ function AnimeMissing() {
 }
 
 function AnimePage() {
-  const { anime, episodes } = Route.useLoaderData();
+  const { anime } = Route.useLoaderData();
+
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [episodesLoading, setEpisodesLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    setEpisodes([]);
+    setEpisodesLoading(true);
+
+    getYoruAnimeEpisodes({ data: { id: anime.id } })
+      .then((content) => {
+        if (active) {
+          setEpisodes(content.episodes ?? []);
+        }
+      })
+      .catch((error) => {
+        console.error("[Yoru] Erro ao carregar episódios:", error);
+      })
+      .finally(() => {
+        if (active) {
+          setEpisodesLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [anime.id]);
+
   const score = scoreLabel(anime.score);
   const numericScore = typeof anime.score === "number" ? anime.score : null;
+
   const filledStars =
     numericScore !== null
       ? Math.max(0, Math.min(5, Math.round(numericScore / 2)))
@@ -133,12 +157,14 @@ function AnimePage() {
           : activeSlide - 1;
 
     setActiveSlide(next);
-    railRef.current?.scrollBy({ left: dir * 260, behavior: "smooth" });
+    railRef.current?.scrollBy({
+      left: dir * 260,
+      behavior: "smooth",
+    });
   };
 
   return (
     <div className="pb-16">
-      {/* HERO ESTILO WATCH.TO */}
       <section className="relative min-h-[34rem] w-full overflow-hidden bg-bg sm:min-h-[38rem] lg:min-h-[42rem]">
         {heroImage ? (
           <img
@@ -156,7 +182,6 @@ function AnimePage() {
 
         <div className="relative mx-auto flex min-h-[34rem] max-w-6xl flex-col justify-end px-4 pt-12 pb-8 sm:min-h-[38rem] lg:min-h-[42rem] lg:pb-12">
           <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-            {/* Coluna esquerda */}
             <div className="max-w-xl space-y-4">
               <p className="text-xs font-semibold tracking-widest text-[#d9f99d] uppercase sm:text-sm">
                 #1 · {formatLabel(anime.format)} · {statusLabel(anime.status)}
@@ -182,6 +207,7 @@ function AnimePage() {
                     />
                   ))}
                 </div>
+
                 <span className="text-xs font-medium text-white/80">
                   {score ? `${score} / 10` : "Sem nota"}
                 </span>
@@ -203,12 +229,12 @@ function AnimePage() {
               </div>
             </div>
 
-            {/* Coluna direita: EPISÓDIOS no lugar de trailer e poster */}
             <div className="min-w-0 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold tracking-widest text-[#d9f99d] uppercase">
                   Episódios
                 </span>
+
                 {episodes.length > 0 ? (
                   <span className="text-xs text-white/75">
                     {episodes.length} disp.
@@ -245,6 +271,7 @@ function AnimePage() {
                           <span className="block text-[11px] font-bold text-[#d9f99d]">
                             EP. {ep.number}
                           </span>
+
                           <span className="block truncate text-xs font-medium text-white">
                             {ep.title || `Episódio ${ep.number}`}
                           </span>
@@ -260,14 +287,15 @@ function AnimePage() {
               ) : (
                 <div className="flex h-32 items-center justify-center rounded-md border border-dashed border-white/20 bg-black/55 px-4 text-center">
                   <p className="text-sm font-medium text-white/80">
-                    Sem episódios ainda
+                    {episodesLoading
+                      ? "Carregando episódios..."
+                      : "Sem episódios disponíveis"}
                   </p>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Barra inferior com setas, linha de progresso e contador */}
           <div className="mt-8 flex items-center gap-4">
             <div className="flex items-center gap-2.5">
               <button
@@ -279,6 +307,7 @@ function AnimePage() {
               >
                 <ArrowLeft className="size-4" />
               </button>
+
               <button
                 type="button"
                 onClick={() => handleStep(1)}
@@ -311,13 +340,13 @@ function AnimePage() {
         </div>
       </section>
 
-      {/* DETALHES ABAIXO DO HERO */}
       <div className="mx-auto mt-10 max-w-6xl px-4">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="space-y-8">
             <section>
               <h2 className="font-display text-3xl">Sinopse completa</h2>
               <Synopsis text={anime.synopsis} />
+
               {anime.romaji && anime.romaji !== anime.title ? (
                 <p className="mt-3 text-xs text-muted">
                   Título romaji: {anime.romaji}
@@ -424,7 +453,13 @@ function AnimePage() {
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
   return (
     <div className="rounded-xl bg-surface px-3 py-2">
       <dt className="text-xs text-muted">{label}</dt>
@@ -437,15 +472,23 @@ function Synopsis({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
 
   if (!text) {
-    return <p className="mt-3 text-sm text-muted">Sem sinopse cadastrada.</p>;
+    return (
+      <p className="mt-3 text-sm text-muted">
+        Sem sinopse cadastrada.
+      </p>
+    );
   }
 
   const long = text.length > 460;
-  const shown = !long || open ? text : `${text.slice(0, 460).trimEnd()}…`;
+  const shown = !long || open
+    ? text
+    : `${text.slice(0, 460).trimEnd()}…`;
 
   return (
     <div className="mt-3">
-      <p className="text-base leading-relaxed whitespace-pre-line">{shown}</p>
+      <p className="text-base leading-relaxed whitespace-pre-line">
+        {shown}
+      </p>
 
       {long ? (
         <button
